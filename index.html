@@ -1,0 +1,1899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大语言模型在复杂工程辅助设计中的能力边界与协同机制研究</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --blue:#0a3d91;--blue2:#1a5cb8;--blue3:#4a8fd8;--blue-light:#e8f0fd;
+  --orange:#c96a00;--green:#0a7a3a;--red:#c0392b;
+  --white:#fff;--gray1:#f5f8ff;--gray2:#e8eef8;--gray3:#c8daf7;--gray4:#888;
+  --text:#1a2a3a;--text2:#3a4a5a;
+  --font:'Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#111;font-family:var(--font);}
+#app{width:100vw;height:100vh;display:flex;flex-direction:column;}
+#stage{flex:1;position:relative;overflow:hidden;}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;background:#fff;}
+.slide.active{display:flex;}
+
+/* ===== NAVBAR ===== */
+#navbar{height:36px;background:#0a2060;display:flex;align-items:center;padding:0 16px;gap:0;flex-shrink:0;z-index:100;border-top:1px solid #1a4080;}
+.nb-section{display:flex;align-items:center;gap:0;position:relative;}
+.nb-btn{color:rgba(255,255,255,0.55);font-size:11.5px;padding:0 12px;height:36px;display:flex;align-items:center;cursor:pointer;border-right:1px solid rgba(255,255,255,0.1);white-space:nowrap;transition:all 0.2s;position:relative;}
+.nb-btn:hover{color:#fff;background:rgba(255,255,255,0.08);}
+.nb-btn.active-section{color:#7ab8ff;background:rgba(255,255,255,0.1);}
+.nb-sep{width:1px;height:22px;background:rgba(255,255,255,0.15);margin:0 4px;}
+#nb-counter{margin-left:auto;color:rgba(255,255,255,0.4);font-size:11px;padding-left:12px;border-left:1px solid rgba(255,255,255,0.15);}
+#nb-prev,#nb-next{color:rgba(255,255,255,0.6);font-size:14px;padding:0 10px;height:36px;display:flex;align-items:center;cursor:pointer;transition:color 0.2s;}
+#nb-prev:hover,#nb-next:hover{color:#fff;}
+
+/* ===== SLIDE HEADER ===== */
+.sh{background:linear-gradient(135deg,var(--blue) 0%,var(--blue2) 100%);padding:18px 36px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.sh-t{color:#fff;font-size:24px;font-weight:700;letter-spacing:.5px;}
+.sh-s{color:rgba(255,255,255,.75);font-size:14px;margin-top:4px;}
+.sh-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:5px;padding:4px 12px;color:#fff;font-size:12px;white-space:nowrap;}
+.sc{flex:1;padding:24px 44px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:18px;}
+
+/* ===== CHAPTER BREAK ===== */
+.chapter-slide{background:linear-gradient(135deg,#061a4a 0%,#0a3d91 50%,#1a5cb8 100%);}
+.chapter-num{font-size:120px;font-weight:900;color:rgba(255,255,255,.08);position:absolute;top:40px;right:60px;line-height:1;}
+.chapter-label{font-size:14px;letter-spacing:6px;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:18px;}
+.chapter-title{font-size:48px;font-weight:900;color:#fff;line-height:1.3;margin-bottom:24px;}
+.chapter-sub{font-size:18px;color:rgba(255,255,255,.65);max-width:700px;line-height:1.8;}
+.chapter-line{width:80px;height:4px;background:rgba(255,255,255,.4);border-radius:2px;margin-bottom:28px;}
+.chapter-inner{padding:80px 100px;display:flex;flex-direction:column;justify-content:center;height:100%;position:relative;}
+
+/* ===== CONTENT BLOCKS ===== */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;}
+.card{background:var(--gray1);border:1.5px solid var(--gray3);border-radius:12px;padding:22px 24px;}
+.card-blue{background:var(--blue);color:#fff;border:none;}
+.card-title{font-size:16px;font-weight:700;color:var(--blue2);margin-bottom:12px;border-bottom:1.5px solid var(--gray3);padding-bottom:10px;}
+.card-title.white{color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.2);}
+.point-list{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.point-list li{display:flex;align-items:flex-start;gap:10px;font-size:15px;color:var(--text);line-height:1.7;}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--blue2);flex-shrink:0;margin-top:9px;}
+.dot-o{background:var(--orange);}
+.dot-g{background:var(--green);}
+.highlight{color:var(--red);font-weight:700;}
+.highlight-b{color:var(--blue);font-weight:700;}
+.highlight-o{color:var(--orange);font-weight:700;}
+.big-num{font-size:42px;font-weight:900;color:var(--blue);line-height:1;}
+.result-box{background:var(--blue);color:#fff;border-radius:8px;padding:12px 18px;text-align:center;margin-top:10px;}
+.result-num{font-size:24px;font-weight:900;}
+.result-label{font-size:12px;opacity:.8;margin-top:3px;}
+.formula-box{background:#fff;border:1.5px solid var(--gray3);border-radius:8px;padding:12px 16px;text-align:center;font-size:15.5px;font-style:italic;color:var(--blue);margin:10px 0;}
+.check-box{background:#e8f8ee;border-left:4px solid var(--green);border-radius:0 8px 8px 0;padding:10px 14px;font-size:13.5px;color:#0a5a2a;margin-top:10px;display:flex;align-items:center;gap:8px;}
+.warn-box{background:#fff3e0;border-left:4px solid var(--orange);border-radius:0 8px 8px 0;padding:10px 14px;font-size:13.5px;color:#7a4a00;margin-top:10px;display:flex;align-items:center;gap:8px;}
+.section-label{font-size:13.5px;font-weight:700;letter-spacing:2px;color:var(--blue3);text-transform:uppercase;border-left:4px solid var(--blue2);padding-left:10px;margin-bottom:4px;}
+
+/* ===== FLOW ARROWS ===== */
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.flow-box{background:var(--blue-light);border:1px solid var(--gray3);border-radius:6px;padding:8px 12px;font-size:13px;color:var(--blue);font-weight:600;white-space:nowrap;}
+.flow-arrow{color:var(--blue2);font-size:18px;font-weight:900;}
+.flow-result{background:var(--blue);color:#fff;border-radius:6px;padding:8px 14px;font-size:13.5px;font-weight:700;}
+
+/* ===== TAGS ===== */
+.tag{display:inline-block;font-size:11px;padding:4px 10px;border-radius:10px;font-weight:700;}
+.tag-all{background:#ede8ff;color:#5a00bb;border:1px solid #c4aaed;}
+.tag-gpt{background:#e5f8ed;color:#0a6a30;border:1px solid #8fd9a8;}
+.tag-db{background:#fff2e5;color:#b55a00;border:1px solid #f5b87a;}
+.tag-ds{background:#e5f0ff;color:#0a3d91;border:1px solid #8ab5e8;}
+
+/* ===== MODAL ===== */
+#modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:999;display:none;align-items:center;justify-content:center;}
+#modal-overlay.show{display:flex;}
+.modal-box{background:#fff;border-radius:14px;padding:28px 32px;max-width:640px;width:90%;max-height:80vh;overflow-y:auto;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+.modal-close{position:absolute;top:14px;right:16px;font-size:20px;cursor:pointer;color:var(--gray4);background:var(--gray2);border:none;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;}
+.modal-title{font-size:18px;font-weight:700;color:var(--blue);margin-bottom:16px;padding-right:30px;}
+
+/* ===== TITLE SLIDE ===== */
+.title-slide{
+  background:linear-gradient(155deg,#04163a 0%,#0a3d91 45%,#1a5cb8 100%);
+  position:absolute; /* 修复 relative 覆盖绝对定位导致高度塌陷的 bug */
+  inset:0;
+  overflow:hidden;
+}
+.title-slide::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 70% 50%,rgba(100,160,255,.12) 0%,transparent 65%);}
+.title-circles{position:absolute;top:-80px;right:-80px;width:500px;height:500px;border:1px solid rgba(255,255,255,.06);border-radius:50%;}
+.title-circles::after{content:'';position:absolute;inset:60px;border:1px solid rgba(255,255,255,.06);border-radius:50%;}
+.title-inner{padding:60px 100px;display:flex;flex-direction:column;justify-content:center;height:100%;position:relative;z-index:1;}
+.title-tag{font-size:13px;letter-spacing:5px;color:rgba(255,255,255,.5);text-transform:uppercase;margin-bottom:24px;}
+.title-main{font-size:52px;font-weight:900;color:#fff;line-height:1.35;margin-bottom:14px;max-width:950px;}
+.title-sub{font-size:24px;color:rgba(255,255,255,.65);margin-bottom:48px;}
+.title-line{width:100px;height:4px;background:rgba(255,255,255,.3);border-radius:2px;margin-bottom:44px;}
+.title-meta{display:flex;gap:50px;}
+.title-meta-item{color:rgba(255,255,255,.7);}
+.title-meta-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.4);margin-bottom:6px;}
+.title-meta-val{font-size:16px;font-weight:600;}
+.ustc-logo-ring{width:90px;height:90px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;margin-bottom:24px;}
+.ustc-logo-inner{font-size:12.5px;color:rgba(255,255,255,.7);text-align:center;font-weight:700;line-height:1.4;}
+
+/* ===== GRID OVERVIEW (9 hallucinations) ===== */
+.grid-9{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
+.g9-card{border:1.5px solid var(--gray3);border-radius:8px;padding:12px 14px;cursor:pointer;background:var(--gray1);display:flex;align-items:flex-start;gap:10px;transition:all .15s;}
+.g9-card:hover{background:#ddeaff;border-color:#5a96d8;}
+.g9-card.g9-sel{background:var(--blue);border-color:var(--blue);}
+.g9-card.g9-sel .g9-num,.g9-card.g9-sel .g9-name,.g9-card.g9-sel .g9-tag{color:rgba(255,255,255,.9);}
+.g9-card.g9-sel .g9-tag{background:rgba(255,255,255,.15);}
+.g9-num{font-size:24px;font-weight:900;color:var(--blue2);line-height:1.1;}
+.g9-name{font-size:14px;font-weight:700;color:var(--text);}
+.g9-tag{display:inline-block;font-size:11px;background:var(--gray2);color:#456;border-radius:4px;padding:2px 6px;margin-top:4px;}
+.g9-detail{border:1.5px solid var(--gray3);border-radius:10px;background:var(--gray1);padding:18px 22px;flex:1;}
+
+/* ===== TABS ===== */
+.tabs{display:flex;gap:0;margin-bottom:14px;border:1.5px solid var(--gray3);border-radius:8px;overflow:hidden;}
+.tab-btn{flex:1;padding:12px 8px;text-align:center;font-size:14px;font-weight:700;cursor:pointer;background:var(--gray1);color:#666;border-right:1px solid var(--gray3);transition:all .2s;}
+.tab-btn:last-child{border-right:none;}
+.tab-btn.tb-ds.active{background:#0a3d91;color:#fff;}
+.tab-btn.tb-db.active{background:#c96a00;color:#fff;}
+.tab-btn.tb-gpt.active{background:#0a7a3a;color:#fff;}
+.tab-btn.tb-cmp.active{background:#444;color:#fff;}
+.tab-pane{display:none;}
+.tab-pane.active{display:block;}
+
+/* ===== COMPARISON TABLE ===== */
+.cmp-table{width:100%;border-collapse:collapse;font-size:14px;}
+.cmp-table th{background:var(--blue);color:#fff;padding:12px 14px;text-align:left;font-size:13px;}
+.cmp-table td{padding:10px 14px;border-bottom:1px solid var(--gray2);color:var(--text);}
+.cmp-table tr:hover td{background:var(--gray1);}
+.cmp-table .good{color:var(--green);font-weight:700;}
+.cmp-table .bad{color:var(--red);}
+.cmp-table .mid{color:var(--orange);}
+
+/* ===== FLOW CHART (AI process) ===== */
+.process-flow{display:flex;align-items:flex-start;position:relative;margin-top:8px;gap:0;}
+.pf-step{display:flex;flex-direction:column;align-items:center;flex:1;position:relative;}
+.pf-step::after{content:'→';position:absolute;right:-14px;top:22px;font-size:24px;color:var(--blue3);font-weight:900;z-index:2;}
+.pf-step:last-child::after{display:none;}
+.pf-dot{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;flex-shrink:0;margin-bottom:8px;}
+.pf-label{font-size:14px;font-weight:700;color:var(--blue);text-align:center;margin-bottom:6px;}
+.pf-desc{font-size:12px;color:var(--text2);text-align:center;line-height:1.5;padding:0 6px;}
+.pf-top{font-size:11px;color:var(--gray4);text-align:center;margin-bottom:8px;min-height:30px;line-height:1.4;}
+.pf-bottom{font-size:11px;color:var(--orange);text-align:center;margin-top:6px;min-height:22px;}
+
+/* ===== IMAGE SLIDES ===== */
+.img-full{width:100%;height:100%;object-fit:contain;display:block;}
+.img-cover{width:100%;height:100%;object-fit:cover;display:block;}
+.img-panel{flex:1;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;background:#000;}
+
+/* ===== HOTSPOT BUTTONS ===== */
+.hotspot-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+.hotspot-btn{position:absolute;background:rgba(10,61,145,.85);color:#fff;font-size:12px;font-weight:700;padding:8px 14px;border-radius:20px;cursor:pointer;border:1.5px solid rgba(255,255,255,.4);backdrop-filter:blur(4px);transition:all .2s;white-space:nowrap;}
+.hotspot-btn:hover{background:var(--blue);transform:scale(1.08);}
+.hotspot-btn::before{content:'';position:absolute;width:8px;height:8px;background:#7ab8ff;border-radius:50%;animation:pulse 1.5s infinite;}
+
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(1.3);}}
+
+/* ===== CLICKABLE PARAM ===== */
+.cparam{display:inline-block;background:rgba(10,61,145,.12);border:1.5px solid var(--blue3);border-radius:5px;padding:3px 10px;cursor:pointer;font-weight:900;color:var(--blue);transition:all .2s;}
+.cparam:hover{background:var(--blue);color:#fff;}
+
+/* ===== GEMINI / REVIEW ===== */
+.review-card{background:#fff;border:2px solid;border-radius:10px;padding:16px 18px;}
+.review-pros{border-color:#0a7a3a;}
+.review-cons{border-color:#c0392b;}
+.review-title{font-size:13.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px;}
+.review-pros .review-title{color:#0a7a3a;}
+.review-cons .review-title{color:#c0392b;}
+
+/* ===== COUPLING FAILURE ===== */
+.failure-card{border-radius:12px;padding:18px 20px;border:2px dashed;}
+.fc-red{background:#fff5f5;border-color:#c0392b;}
+.fc-green{background:#f0fff5;border-color:#0a7a3a;}
+
+/* ===== CONCLUSION ===== */
+.concl-num{font-size:56px;font-weight:900;color:rgba(10,61,145,.1);line-height:1;float:left;margin-right:12px;margin-top:-6px;}
+.concl-card{background:var(--gray1);border-left:5px solid var(--blue2);border-radius:0 12px 12px 0;padding:18px 22px;margin-bottom:12px;}
+
+/* ===== REFS ===== */
+.ref-item{font-size:13.5px;color:var(--text2);padding:8px 0;border-bottom:1px solid var(--gray2);line-height:1.7;}
+.ref-num{color:var(--blue);font-weight:700;margin-right:8px;}
+
+/* ===== TEAM ===== */
+.team-card{background:var(--gray1);border:1.5px solid var(--gray3);border-radius:12px;padding:24px;text-align:center;}
+.team-avatar{width:70px;height:70px;border-radius:50%;background:var(--blue);color:#fff;font-size:26px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;}
+.team-name{font-size:17px;font-weight:700;color:var(--text);margin-bottom:4px;}
+.team-id{font-size:13px;color:var(--gray4);}
+
+/* ===== MISC ===== */
+.divider{height:1px;background:var(--gray2);margin:12px 0;}
+.badge-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;}
+.badge{display:inline-block;font-size:12px;padding:5px 12px;border-radius:6px;font-weight:700;}
+.badge-r{background:#fee;color:#a00;border:1px solid #f99;}
+.badge-b{background:var(--blue-light);color:var(--blue);border:1px solid var(--gray3);}
+.bar-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+.bar-label{font-size:12px;color:var(--text2);width:80px;text-align:right;flex-shrink:0;}
+.bar-track{flex:1;background:var(--gray2);border-radius:4px;height:18px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:4px;display:flex;align-items:center;padding-right:8px;justify-content:flex-end;}
+.bar-val{font-size:11px;font-weight:700;color:#fff;}
+
+/* ===== IMAGE CLICK TO FULLSCREEN ZOOM STYLE ===== */
+.slide img {
+  cursor: zoom-in;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.slide img:hover {
+  transform: scale(1.015);
+  box-shadow: 0 8px 24px rgba(10,61,145,0.15);
+}
+#image-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 24, 0.95); /* 深色磨砂背景 */
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.25s ease-in-out;
+  cursor: zoom-out;
+  user-select: none;
+}
+#image-overlay.show {
+  display: flex;
+  opacity: 1;
+}
+#image-overlay img {
+  max-width: 95vw;
+  max-height: 92vh;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.8);
+  transform: scale(0.95);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#image-overlay.show img {
+  transform: scale(1);
+}
+
+/* animations */
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.slide.active .sh,.slide.active .sc,.slide.active .chapter-inner{animation:fadeIn .35s ease;}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="stage">
+
+<!-- ==================== SLIDE 1: TITLE ==================== -->
+<div class="slide title-slide" data-section="0">
+  <div class="title-circles"></div>
+  <div class="title-inner">
+    <div class="ustc-logo-ring"><div class="ustc-logo-inner">中国<br>科大</div></div>
+    <div class="title-tag">University of Science and Technology of China · 科学与社会</div>
+    <div class="title-main">大语言模型在复杂工程辅助设计中的<br>能力边界与协同机制研究</div>
+    <div class="title-sub">——以用于污水处理的辐照电子加速器为例</div>
+    <div class="title-line"></div>
+    <div class="title-meta">
+      <div class="title-meta-item"><div class="title-meta-label">汇报人</div><div class="title-meta-val">付歆钰 · 古贤毅 · 郭彦君</div></div>
+      <div class="title-meta-item"><div class="title-meta-label">专业</div><div class="title-meta-val">核科学与技术</div></div>
+      <div class="title-meta-item"><div class="title-meta-label">小组</div><div class="title-meta-val">第 3 组</div></div>
+      <div class="title-meta-item"><div class="title-meta-label">时间</div><div class="title-meta-val">2025 年 5 月 25 日</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 2: TOC ==================== -->
+<div class="slide" data-section="0">
+  <div class="sh"><div><div class="sh-t">目录</div><div class="sh-s">CONTENTS</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:960px;margin:0 auto;width:100%;">
+      <div class="card" style="cursor:pointer;border-left:5px solid var(--blue2); padding: 24px;" onclick="goToSection(1)">
+        <div style="font-size:32px;font-weight:900;color:rgba(10,61,145,.15);line-height:1;">01</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);margin-bottom:8px; margin-top: 4px;">引言</div>
+        <div style="font-size:14px;color:var(--text2);">研究背景与核心假说</div>
+      </div>
+      <div class="card" style="cursor:pointer;border-left:5px solid var(--blue3); padding: 24px;" onclick="goToSection(2)">
+        <div style="font-size:32px;font-weight:900;color:rgba(10,61,145,.15);line-height:1;">02</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);margin-bottom:8px; margin-top: 4px;">机制构建</div>
+        <div style="font-size:14px;color:var(--text2);">模型边界探究与协同</div>
+      </div>
+      <div class="card" style="cursor:pointer;border-left:5px solid #4a8fd8; padding: 24px;" onclick="goToSection(3)">
+        <div style="font-size:32px;font-weight:900;color:rgba(10,61,145,.15);line-height:1;">03</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);margin-bottom:8px; margin-top: 4px;">案例实证</div>
+        <div style="font-size:14px;color:var(--text2);">加速器全系统工程设计</div>
+      </div>
+      <div class="card" style="cursor:pointer;border-left:5px solid #7ab3e0; padding: 24px;" onclick="goToSection(4)">
+        <div style="font-size:32px;font-weight:900;color:rgba(10,61,145,.15);line-height:1;">04</div>
+        <div style="font-size:18px;font-weight:700;color:var(--blue);margin-bottom:8px; margin-top: 4px;">结论展望</div>
+        <div style="font-size:14px;color:var(--text2);">研究反思与演进方向</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:24px;cursor:pointer;border-left:5px solid #a0c4e8;max-width:960px;width:100%;margin-left:auto;margin-right:auto; padding: 24px;" onclick="goToSection(5)">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <div style="font-size:32px;font-weight:900;color:rgba(10,61,145,.15);line-height:1;">05</div>
+        <div><div style="font-size:18px;font-weight:700;color:var(--blue);margin-bottom:6px;">参考文献与致谢</div><div style="font-size:14px;color:var(--text2);">引用资料 · 小组成员</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 3: 引言-研究意义 ==================== -->
+<div class="slide" data-section="1">
+  <div class="sh"><div><div class="sh-t">引言：研究背景与核心假说</div><div class="sh-s">大语言模型时代的工程设计机遇与挑战</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">研究意义</div>
+    <div class="three-col" style="flex:1; gap: 20px;">
+      <div class="card" style="border-top:5px solid var(--blue2);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:40px;color:var(--blue2);text-align:center;margin-top:8px;">🚀</div>
+        <div style="font-size:17px;font-weight:700;color:var(--blue);text-align:center;">时代机遇</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;text-align:center;padding:0 8px;">大语言模型飞速发展，为解决<strong>复杂跨学科任务</strong>提供了前所未有的机遇，工程设计领域尤为突出</div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--orange);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:40px;color:var(--orange);text-align:center;margin-top:8px;">⚠️</div>
+        <div style="font-size:17px;font-weight:700;color:var(--orange);text-align:center;">现实挑战</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;text-align:center;padding:0 8px;">日常交互中可以察觉，<strong>单一AI模型</strong>存在明确的认知局限与"工程幻觉"，在高壁垒学科中尤为突出</div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--green);display:flex;flex-direction:column;gap:12px;">
+        <div style="font-size:40px;color:var(--green);text-align:center;margin-top:8px;">🔬</div>
+        <div style="font-size:17px;font-weight:700;color:var(--green);text-align:center;">核心假说</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;text-align:center;padding:0 8px;">构建<strong>多AI模型协同与交叉验证机制</strong>，能否有效突破单一模型的能力边界，实现复杂工程的辅助设计？</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px;background:linear-gradient(135deg,#e8f0fd,#f0f5ff);border:1.5px solid var(--gray3); padding: 22px 30px;">
+      <div style="display:flex;align-items:center;gap:20px;">
+        <div style="font-size:36px;">🎯</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:6px;">研究路径</div>
+          <div style="font-size:14.5px;color:var(--text2);line-height:1.6;">选取<span class="highlight-b">高度复杂的跨学科工程任务</span>作为测试平台，对多模型协同机制进行严苛的工程级验证，从而得出具有普适意义的结论</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 4: 辐照电子加速器优点 ==================== -->
+<div class="slide" data-section="1">
+  <div class="sh"><div><div class="sh-t">辐照电子加速器处理废水的优势</div><div class="sh-s">选题背景：为何关注该技术路线</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">技术优势</div>
+    <div class="three-col" style="flex:1; gap: 20px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-top:5px solid var(--blue2); padding: 24px;">
+        <div style="text-align:center;font-size:44px;">⚡</div>
+        <div style="font-size:17px;font-weight:700;color:var(--blue);text-align:center;margin-bottom:4px;">高效率，低能耗</div>
+        <ul class="point-list">
+          <li><div class="dot"></div>电子束辐照在毫秒级时间内完成能量沉积，反应速率远超传统化学法</li>
+          <li><div class="dot"></div>100 kW功率下日处理量可达 <span class="highlight-b">2330 吨</span>，单吨处理成本约 <span class="highlight-b">1.5 元</span></li>
+          <li><div class="dot"></div>无需加热、加压等额外能耗，系统整体能效显著优于臭氧法、芬顿法</li>
+        </ul>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-top:5px solid var(--green); padding: 24px;">
+        <div style="text-align:center;font-size:44px;">🌿</div>
+        <div style="font-size:17px;font-weight:700;color:var(--green);text-align:center;margin-bottom:4px;">无二次污染</div>
+        <ul class="point-list">
+          <li><div class="dot dot-g"></div>不添加任何化学试剂，零药剂投入，<span class="highlight-b">零有毒污泥</span>产生</li>
+          <li><div class="dot dot-g"></div>10 MeV能量低于水体产生光核反应的阈值，不引入二次放射性</li>
+          <li><div class="dot dot-g"></div>直接裂解有机大分子，不产生氯代副产物等二次污染物</li>
+        </ul>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-top:5px solid var(--orange); padding: 24px;">
+        <div style="text-align:center;font-size:44px;">🔧</div>
+        <div style="font-size:17px;font-weight:700;color:var(--orange);text-align:center;margin-bottom:4px;">功能广谱</div>
+        <ul class="point-list">
+          <li><div class="dot dot-o"></div>可处理印染废水、制药废水、<span class="highlight-o">难降解有机物</span>等多种高难度水质</li>
+          <li><div class="dot dot-o"></div>配合离子交换工艺，可处理核电站放射性废液</li>
+          <li><div class="dot dot-o"></div>系统模块化设计，可根据处理规模灵活扩容</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;background:#fff8e1;border:1.5px solid #f7c99a; padding: 18px 24px;">
+      <div style="font-size:14.5px;color:#6a3e00;line-height:1.7;"><strong style="color:var(--orange); font-size:15.5px;">国家需求：</strong>电子束辐照技术在处理难降解废水方面具有高效、无二次污染的绝对优势，是国家环保层面的重要需求，也是核技术和平利用的重要方向。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 5: 为何以此为例 ==================== -->
+<div class="slide" data-section="1">
+  <div class="sh"><div><div class="sh-t">为何以辐照电子加速器为例？</div><div class="sh-s">选取严苛测试平台的双重逻辑</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="two-col" style="flex:1;gap:24px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-left:6px solid var(--blue2); padding: 26px 28px;">
+        <div style="font-size:16px;font-weight:700;color:var(--blue);letter-spacing:1px;margin-bottom:4px;">原因一：国家环保需求的刚性驱动</div>
+        <div style="font-size:15px;color:var(--text2);line-height:1.8;">工业废水中大量<strong>难降解有机物</strong>（染料、抗生素、农药）依靠传统方法处理效率低、成本高。辐照技术是国家认可的高效清洁处理路线，具有真实的工程落地价值。</div>
+        <div class="warn-box" style="margin-top:auto; padding: 12px 16px;">⚡ 选题具备真实工程意义，验证结论不是"空中楼阁"</div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-left:6px solid var(--orange); padding: 26px 28px;">
+        <div style="font-size:16px;font-weight:700;color:var(--orange);letter-spacing:1px;margin-bottom:4px;">原因二：极高的跨学科壁垒</div>
+        <div style="font-size:15px;color:var(--text2);line-height:1.8;">该设备设计横跨<strong>四个硬核学科</strong>，任何一个维度的失误都会导致系统失效：</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;">
+          <div style="background:var(--blue-light);border-radius:8px;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--blue);line-height:1.6;">⚛️ 核物理<br><span style="font-weight:400;color:var(--text2);font-size:12px;">能量选择、射程计算、剂量控制</span></div>
+          <div style="background:#fff2e5;border-radius:8px;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--orange);line-height:1.6;">💧 流体动力学<br><span style="font-weight:400;color:var(--text2);font-size:12px;">水膜稳定性、管道设计</span></div>
+          <div style="background:#e8f8ee;border-radius:8px;padding:12px 14px;font-size:13.5px;font-weight:700;color:var(--green);line-height:1.6;">🌡️ 热力学<br><span style="font-weight:400;color:var(--text2);font-size:12px;">钛窗热负荷、热平衡计算</span></div>
+          <div style="background:#f0e8ff;border-radius:8px;padding:12px 14px;font-size:13.5px;font-weight:700;color:#6a00c9;line-height:1.6;">🤖 自动化控制<br><span style="font-weight:400;color:var(--text2);font-size:12px;">MIMO控制、SIS安全联锁</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;text-align:center;padding:20px 30px; border-radius:12px;">
+      <div style="font-size:17px;font-weight:700;margin-bottom:6px;">结论：用它作为"试金石"，再合适不过</div>
+      <div style="font-size:14.5px;color:rgba(255,255,255,.75);">高壁垒 + 多学科 + 真实需求 = 最严苛的AI协同能力检验场</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 6: CHAPTER 2 ==================== -->
+<div class="slide chapter-slide" data-section="2">
+  <div class="chapter-num">02</div>
+  <div class="chapter-inner">
+    <div class="chapter-label">Chapter 02</div>
+    <div class="chapter-line"></div>
+    <div class="chapter-title">机制构建<br>模型边界探究与协同</div>
+    <div class="chapter-sub">从单模型局限出发，探究AI能力差异的底层根源，构建"多模型对抗验证+人工闭环审查"的协同机制</div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 7: 数据来源 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">AI数据来源与约束策略</div><div class="sh-s">三大权威加速器数据库的引入逻辑</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">数据来源</div>
+    <div class="three-col" style="margin-bottom:10px; gap: 20px;">
+      <div class="card" style="border-top:5px solid var(--blue2);text-align:center; padding: 22px;">
+        <div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:8px;">上海同步辐射光源</div>
+        <div style="font-size:12px;color:var(--gray4);margin-bottom:10px;">SSRF · SXFEL</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">国内最高水平同步辐射装置，束流控制与RF系统数据权威，用于<strong>方案一</strong>训练基础</div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--green);text-align:center; padding: 22px;">
+        <div style="font-size:16px;font-weight:700;color:var(--green);margin-bottom:8px;">合肥光源（国家同步辐射实验室）</div>
+        <div style="font-size:12px;color:var(--gray4);margin-bottom:10px;">NSRL · USTC</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">中科大自有加速器装置数据，侧重辐照剂量与材料参数，用于<strong>方案三</strong>细节验证</div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--orange);text-align:center; padding: 22px;">
+        <div style="font-size:16px;font-weight:700;color:var(--orange);margin-bottom:8px;">中广核相关设施数据</div>
+        <div style="font-size:12px;color:var(--gray4);margin-bottom:10px;">CGN · 工业辐照</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">工业级辐照装置实际运行参数，贴近工程落地需求，用于<strong>方案二</strong>工艺设计</div>
+      </div>
+    </div>
+    <div class="section-label">引入权威数据的三重目的</div>
+    <div class="two-col" style="gap: 20px; flex: 1;">
+      <div class="card" style="padding: 24px;">
+        <ul class="point-list">
+          <li><div class="dot"></div><strong>减小幻觉概率：</strong>为AI设定底层物理约束，防止在缺乏边界的情况下天马行空，以真实运行数据作为参数校准基准</li>
+          <li><div class="dot"></div><strong>数据权威可查证：</strong>来源明确，参数有据可依，便于后续人工逐条核实，杜绝AI自行编造数据的空间</li>
+        </ul>
+      </div>
+      <div class="card" style="padding: 24px;">
+        <ul class="point-list">
+          <li><div class="dot dot-o"></div><strong>约束特化信息来源：</strong>将信息域锁定在特定领域，使AI无法随意引入不相干的边界条件，降低跨场景错误套用的概率</li>
+          <li><div class="dot dot-o"></div><strong>三路并行对比：</strong>三个数据源 × 三个AI模型，形成独立测试矩阵，为后续方案对比奠定基础</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 8: 方案一训练过程 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">基于上海同步辐射光源数据的AI训练过程</div><div class="sh-s">方案一：分步生成与提示词工程</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">训练路径一 · 上海光源</div>
+    <div class="process-flow" style="margin-bottom:20px;">
+      <div class="pf-step">
+        <div class="pf-top">让豆包生成Prompt</div>
+        <div class="pf-dot">1</div>
+        <div class="pf-label">获取提示词</div>
+        <div class="pf-desc">提出设计要求，让AI对模糊点提问，明确所有需求</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">给AI投喂提示词及文献</div>
+        <div class="pf-dot">2</div>
+        <div class="pf-label">初步生成</div>
+        <div class="pf-desc">分步生成随时检查是否出现错误</div>
+        <div class="pf-bottom">⚠ 关键：随时检查错误</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">ChatGPT给出各部分具体内容</div>
+        <div class="pf-dot">3</div>
+        <div class="pf-label">内容优化</div>
+        <div class="pf-desc">AI自己提出可优化点，不断自我优化，使内容正确且充分</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">豆包整合优化后的部分</div>
+        <div class="pf-dot">4</div>
+        <div class="pf-label">格式优化</div>
+        <div class="pf-desc">豆包负责结合各部分生成最终设计方案文档</div>
+      </div>
+    </div>
+    <div class="two-col" style="gap: 20px;">
+      <div class="card" style="padding: 24px;">
+        <div class="card-title">方案一核心特点</div>
+        <ul class="point-list">
+          <li><div class="dot"></div>采用"分步生成+随时检查"策略，降低单次出错风险</li>
+          <li><div class="dot"></div>ChatGPT负责内容深度，豆包负责格式规范化</li>
+          <li><div class="dot"></div>最终产出：具备深度<strong>MIMO四层控制架构</strong>与详尽FMEA风险分析</li>
+        </ul>
+      </div>
+      <div class="card" style="background:#fff8e1;border-color:#f7c99a; padding: 24px;">
+        <div class="card-title" style="color:var(--orange);">发现的主要问题</div>
+        <ul class="point-list">
+          <li><div class="dot dot-o"></div>核心反应器设计<span class="highlight">过于笼统</span>，仅给出宽泛范围，缺乏具体参数</li>
+          <li><div class="dot dot-o"></div>学术理论气过重，工程落地性欠缺，缺乏P&ID逻辑</li>
+          <li><div class="dot dot-o"></div>缺乏物理与热力学严格校验</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 9: 方案三训练过程 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">基于合肥光源数据的AI训练过程</div><div class="sh-s">方案三：细节检验与多AI交叉验证</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">训练路径二 · 合肥光源</div>
+    <div class="process-flow" style="margin-bottom:20px;">
+      <div class="pf-step">
+        <div class="pf-top">投喂科研论文与网页资料，保证资料严谨</div>
+        <div class="pf-dot">1</div>
+        <div class="pf-label">数据投喂</div>
+        <div class="pf-desc">不同AI使用相同资料，保证基准一致</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">由资料生成初版，同时明晰待补充项</div>
+        <div class="pf-dot">2</div>
+        <div class="pf-label">初步生成</div>
+        <div class="pf-desc">生成第一版，找到着力点</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">让AI自己找出问题，让另一个AI解决问题</div>
+        <div class="pf-dot">3</div>
+        <div class="pf-label">细节检验</div>
+        <div class="pf-desc">防止AI分析错误，让AI相互检验找出难以自发现的问题</div>
+        <div class="pf-bottom">⚡ 核心：AI互相纠错</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">取各AI长处，使内容正确且充分</div>
+        <div class="pf-dot">4</div>
+        <div class="pf-label">内容优化</div>
+        <div class="pf-desc">用一个AI的产出作为 resource 投喂另一个AI，优化内容</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">发现豆包格式优点，生成Word文档</div>
+        <div class="pf-dot">5</div>
+        <div class="pf-label">格式优化</div>
+        <div class="pf-desc">利用豆包特点生成最终文档，得到成果</div>
+      </div>
+    </div>
+    <div class="two-col" style="gap: 20px;">
+      <div class="card" style="padding: 24px;">
+        <div class="card-title">方案三核心特点</div>
+        <ul class="point-list">
+          <li><div class="dot"></div>EPC工程标准化表达，P&ID仪表位号精确到小数点</li>
+          <li><div class="dot"></div>MCNP蒙特卡洛模拟验证吸收剂量，热平衡和钛窗力学计算</li>
+          <li><div class="dot"></div>全生命周期管理闭环，从施工到调试完整覆盖</li>
+        </ul>
+      </div>
+      <div class="card" style="background:#fff8e1;border-color:#f7c99a; padding: 24px;">
+        <div class="card-title" style="color:var(--orange);">发现的主要问题</div>
+        <ul class="point-list">
+          <li><div class="dot dot-o"></div>控制逻辑偏重"硬联锁"而轻"软调节"</li>
+          <li><div class="dot dot-o"></div>水质场景单一，仅针对难降解有机废水</li>
+          <li><div class="dot dot-o"></div>1 MW功率部分设计对100 kW场景存在过度设计</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 10: 方案二训练过程 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">基于中广核数据的AI训练过程</div><div class="sh-s">方案二：多模型对抗验证</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">训练路径三 · 中广核（核心路径）</div>
+    <div class="process-flow" style="margin-bottom:20px;">
+      <div class="pf-step">
+        <div class="pf-top">查阅辐照电子加速器及中广核相关资料</div>
+        <div class="pf-dot">1</div>
+        <div class="pf-label">数据投喂</div>
+        <div class="pf-desc">将资料同时投喂给豆包和DeepSeek</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">让豆包基于资料设计加速器，标明未知重要参数</div>
+        <div class="pf-dot">2</div>
+        <div class="pf-label">初步生成</div>
+        <div class="pf-desc">豆包给出整体方案框架，同时暴露参数空缺</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">利用DeepSeek求解未知参数</div>
+        <div class="pf-dot">3</div>
+        <div class="pf-label">参数求解</div>
+        <div class="pf-desc">DeepSeek作为"计算引擎"求解电子能量与水层厚度等复杂物理方程</div>
+        <div class="pf-bottom">⚡ 核心：DS做计算引擎</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">将求得参数喂给豆包完善方案</div>
+        <div class="pf-dot">4</div>
+        <div class="pf-label">方案完善</div>
+        <div class="pf-desc">豆包作为"排版器"将计算参数整合入设计文档</div>
+      </div>
+      <div class="pf-step">
+        <div class="pf-top">DeepSeek对豆包方案纠错评价，多次循环至无分歧</div>
+        <div class="pf-dot">5</div>
+        <div class="pf-label">闭环纠错</div>
+        <div class="pf-desc">"生成-校验"交叉循环，直至两种AI无分歧</div>
+        <div class="pf-bottom">✓ 生成-校验闭环</div>
+      </div>
+    </div>
+    <div class="two-col" style="gap: 20px;">
+      <div class="card" style="padding: 24px;">
+        <div class="card-title">方案二核心特点</div>
+        <ul class="point-list">
+          <li><div class="dot"></div>多场景强适配性：针对印染/制革/放射性废水定制化工艺</li>
+          <li><div class="dot"></div>核心工艺设备极具体：收缩段锥角20°、316L喷嘴等硬核参数</li>
+          <li><div class="dot"></div>给出单机造价800万、处理单价1.13元/m³等商业化指标</li>
+        </ul>
+      </div>
+      <div class="card" style="background:#fff8e1;border-color:#f7c99a; padding: 24px;">
+        <div class="card-title" style="color:var(--orange);">发现的主要问题</div>
+        <ul class="point-list">
+          <li><div class="dot dot-o"></div>控制算法与底层逻辑薄弱，缺乏PID动态调节逻辑</li>
+          <li><div class="dot dot-o"></div>物理屏蔽设计缺乏计算推导过程</li>
+          <li><div class="dot dot-o"></div>文档结构碎片化，工程化表达不够连贯</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 11: AI常见错误列举 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">AI错误实例列举</div><div class="sh-s">三模型共同出现的29项工程幻觉——并非偶然，而是LLM固有本质缺陷</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">错误总览</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:10px;">
+      <div style="background:#fff5f5;border:1.5px solid #f5a0a0;border-radius:10px;padding:16px;text-align:center;">
+        <div style="font-size:36px;font-weight:900;color:var(--red);">11</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:4px; font-weight:700;">伪造文献<br>与标准</div>
+      </div>
+      <div style="background:#fff8e1;border:1.5px solid #f7c99a;border-radius:10px;padding:16px;text-align:center;">
+        <div style="font-size:36px;font-weight:900;color:var(--orange);">8</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:4px; font-weight:700;">剂量与<br>物理错误</div>
+      </div>
+      <div style="background:var(--blue-light);border:1.5px solid var(--gray3);border-radius:10px;padding:16px;text-align:center;">
+        <div style="font-size:36px;font-weight:900;color:var(--blue);">6</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:4px; font-weight:700;">结构与<br>材质缺陷</div>
+      </div>
+      <div style="background:#f5e8ff;border:1.5px solid #d0a0f0;border-radius:10px;padding:16px;text-align:center;">
+        <div style="font-size:36px;font-weight:900;color:#6a00c9;">4</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:4px; font-weight:700;">安全联锁<br>隐患</div>
+      </div>
+    </div>
+    <div class="two-col" style="gap:16px;">
+      <div>
+        <div class="card" style="margin-bottom:12px;border-left:5px solid var(--red); padding: 20px;">
+          <div style="font-size:15px;font-weight:700;color:var(--red);margin-bottom:8px;">典型错误示例①：伪造文献</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;">为迎合学术排版，AI极度自信地<span class="highlight">编造不存在的国家标准</span>和虚假文献，格式规范、引用完整，实际上无从查证。</div>
+        </div>
+        <div class="card" style="border-left:5px solid var(--orange); padding: 20px;">
+          <div style="font-size:15px;font-weight:700;color:var(--orange);margin-bottom:8px;">典型错误示例②：物理机理错误</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;">在进行射线防护设计时，AI<span class="highlight">机械套用理论公式</span>，完全忽视工业落地时的安全余量与热力学边界条件，导致屏蔽设计严重不足。</div>
+        </div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:12px;border-left:5px solid var(--blue); padding: 20px;">
+          <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:8px;">典型错误示例③：参数自相矛盾</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;">各子系统参数独立计算，<span class="highlight-b">系统耦合关系完全缺失</span>：静态功率和水膜厚度各自正确，但流体波动时控制系统的时间滞后被忽视。</div>
+        </div>
+        <div class="card" style="background:#f0e8ff;border-left:5px solid #6a00c9; padding: 20px;">
+          <div style="font-size:15px;font-weight:700;color:#6a00c9;margin-bottom:8px;">深层问题：这些错误是偶然的吗？</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;">三个完全不同的AI，在不同数据源下，<span style="font-weight:700;color:#6a00c9;">独立出现了相同类型的错误</span>。这迫使我们追问：这些差异与缺陷，其底层根源是什么？</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 12: 九大幻觉 (interactive) ==================== -->
+<div class="slide" data-section="2" id="slide-nine-hallucinations">
+  <div class="sh"><div><div class="sh-t">AI工程幻觉的九大根源</div><div class="sh-s">点击卡片查看各类幻觉详情</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="flex-direction:row;gap:20px;">
+    <div style="display:flex;flex-direction:column;gap:8px;width:250px;flex-shrink:0;">
+      <div class="section-label" style="margin-bottom:8px;">九大类别</div>
+      <div id="h9-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:0;">
+      <div id="h9-detail" class="card" style="flex:1; padding: 24px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 13: 过渡 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">从发现差异到验证差异</div><div class="sh-s">协同机制构建的关键转折</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;">
+    <div style="max-width:860px;width:100%;margin:0 auto;">
+      <div class="card" style="margin-bottom:20px;background:linear-gradient(135deg,var(--blue-light),#f0f5ff);border:1.5px solid var(--gray3);padding:24px 28px;">
+        <div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:12px;">📍 实验阶段已发现的现象</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+          <div style="background:#fff;border-radius:8px;padding:12px;border:1.5px solid var(--gray3);text-align:center;"><div style="font-size:12px;color:var(--gray4);margin-bottom:4px;">DeepSeek</div><div style="font-size:15px;font-weight:700;color:var(--blue);">计算准，格式乱</div></div>
+          <div style="background:#fff;border-radius:8px;padding:12px;border:1.5px solid var(--gray3);text-align:center;"><div style="font-size:12px;color:var(--gray4);margin-bottom:4px;">豆包</div><div style="font-size:15px;font-weight:700;color:var(--orange);">格式好，内容差</div></div>
+          <div style="background:#fff;border-radius:8px;padding:12px;border:1.5px solid var(--gray3);text-align:center;"><div style="font-size:12px;color:var(--gray4);margin-bottom:4px;">ChatGPT</div><div style="font-size:15px;font-weight:700;color:var(--green);">思路广，机理错</div></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+        <div style="flex:1;height:2px;background:linear-gradient(to right,var(--gray3),var(--blue2));"></div>
+        <div style="font-size:14px;color:var(--blue);font-weight:700;white-space:nowrap;">🔍 我们的猜想</div>
+        <div style="flex:1;height:2px;background:linear-gradient(to left,var(--gray3),var(--blue2));"></div>
+      </div>
+      <div class="card" style="margin-bottom:20px;border-left:5px solid var(--orange);background:#fff8e1; padding: 22px 26px;">
+        <div style="font-size:15.5px;color:var(--text2);line-height:1.8;"><strong>不同AI表现出的能力差异和幻觉倾向，其根本原因是否在于它们底层的</strong><span class="highlight-o">训练数据分布与优化目标存在本质区别</span>？</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
+        <div style="flex:1;height:2px;background:linear-gradient(to right,var(--gray3),var(--green));"></div>
+        <div style="font-size:14px;color:var(--green);font-weight:700;white-space:nowrap;">✓ 验证方法</div>
+        <div style="flex:1;height:2px;background:linear-gradient(to left,var(--gray3),var(--green));"></div>
+      </div>
+      <div class="card" style="border-left:5px solid var(--green); padding: 22px 26px;">
+        <ul class="point-list">
+          <li><div class="dot dot-g"></div>直接对各大模型进行"反问"：查询其训练数据来源与优化目标</li>
+          <li><div class="dot dot-g"></div>引入<strong>Gemini作为独立第三方</strong>，对三套方案进行优缺点盲测评审</li>
+          <li><div class="dot dot-g"></div>将Gemini评审结论与人类基于底层逻辑得出的分析进行对比验证</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 14: 训练数据差异 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">能力差异根源：训练数据分布不同</div><div class="sh-s">三模型数据偏向的深层差异</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="three-col" style="flex:1;gap:18px;">
+      <div class="card" style="border-top:5px solid var(--blue);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="background:var(--blue);color:#fff;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:700;text-align:center;">DeepSeek 数据偏向</div>
+        <ul class="point-list" style="margin-top:8px;">
+          <li><div class="dot"></div>理工科教材、论文、公式、数值计算、仿真文献</li>
+          <li><div class="dot"></div>国标、行业规范、安全标准、核/辐射/化工工程数据</li>
+          <li><div class="dot"></div>物理原理、热力学、流体、电气、屏蔽计算</li>
+        </ul>
+        <div class="result-box" style="margin-top:auto; padding: 14px 18px;">
+          <div style="font-size:14.5px;font-weight:700;">→ 懂公式·懂标准·懂安全·会纠错</div>
+          <div style="font-size:12px;opacity:.8;margin-top:3px;">代价：文档语料不足，格式排版弱</div>
+        </div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--orange);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="background:var(--orange);color:#fff;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:700;text-align:center;">豆包 数据偏向</div>
+        <ul class="point-list" style="margin-top:8px;">
+          <li><div class="dot dot-o"></div>通用文本、百科、新闻、书籍、对话语料</li>
+          <li><div class="dot dot-o"></div>公文、报告、论文格式、GB/T 7714引用规范</li>
+          <li><div class="dot dot-o"></div>长文本、结构化文档、工程话术</li>
+        </ul>
+        <div style="background:var(--orange);border-radius:8px;padding:14px 18px;text-align:center;color:#fff;margin-top:auto;">
+          <div style="font-size:14.5px;font-weight:700;">→ 写得像·写得全·写得规范</div>
+          <div style="font-size:12px;opacity:.8;margin-top:3px;">代价：深度理工数据少，物理校验极弱</div>
+        </div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--green);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="background:var(--green);color:#fff;border-radius:6px;padding:8px 12px;font-size:15px;font-weight:700;text-align:center;">ChatGPT 数据偏向</div>
+        <ul class="point-list" style="margin-top:8px;">
+          <li><div class="dot dot-g"></div>全球通用文献、论文、百科、教材、公开技术文档</li>
+          <li><div class="dot dot-g"></div>偏基础科学、通用工程、化学、环境类文本</li>
+          <li><div class="dot dot-g"></div>少核工业、加速器、辐射防护专项数据</li>
+        </ul>
+        <div style="background:var(--green);border-radius:8px;padding:14px 18px;text-align:center;color:#fff;margin-top:auto;">
+          <div style="font-size:14.5px;font-weight:700;">→ 知识面广，架构思维强</div>
+          <div style="font-size:12px;opacity:.8;margin-top:3px;">代价：深度工程数据不足，易机理误判</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;background:var(--blue);color:#fff;padding:16px 24px; border-radius:12px;">
+      <div style="font-size:15px;font-weight:700;text-align:center;">核心结论：能力差异不是"谁更聪明"，而是训练目标、数据侧重、架构设计、优化方向完全不一样</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 15: AI能力差异 (tabs) ==================== -->
+<div class="slide" data-section="2" id="slide-ai-tabs">
+  <div class="sh"><div><div class="sh-t">不同AI能力差异详解</div><div class="sh-s">训练目标 · 架构设计 · 场景优化 · 综合对比</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="tabs">
+      <div class="tab-btn tb-ds active" onclick="switchAITab(0)">训练目标差异</div>
+      <div class="tab-btn tb-db" onclick="switchAITab(1)">架构设计差异</div>
+      <div class="tab-btn tb-gpt" onclick="switchAITab(2)">场景优化差异</div>
+      <div class="tab-btn tb-cmp" onclick="switchAITab(3)">综合能力对比</div>
+    </div>
+    <div id="ai-tab-0" class="tab-pane active" style="flex:1;overflow:auto;">
+      <div class="three-col" style="height:100%; gap: 18px;">
+        <div class="card" style="border-top:5px solid var(--blue); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:10px;">DeepSeek：科学计算/理工推理</div>
+          <div style="font-size:13px;color:var(--gray4);margin-bottom:10px;">目标：逻辑严谨 · 公式正确 · 数值一致</div>
+          <ul class="point-list"><li><div class="dot"></div>优化方向：数理推导、工程常识、物理约束</li><li><div class="dot"></div>结果：算得对、查得错、识得坑</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>代价：不优先保证文档美观、格式标准</li></ul>
+          <div class="result-box" style="margin-top:14px; padding: 10px;"><div style="font-size:13.5px;font-weight:700;">本项目角色：计算引擎</div></div>
+        </div>
+        <div class="card" style="border-top:5px solid var(--orange); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--orange);margin-bottom:10px;">豆包：生成式对话模型</div>
+          <div style="font-size:13px;color:var(--gray4);margin-bottom:10px;">目标：自然流畅 · 格式规范 · 对话友好</div>
+          <ul class="point-list"><li><div class="dot dot-o"></div>优化方向：语句通顺、结构完整、排版美观</li><li><div class="dot dot-o"></div>结果：写得像、写得全、写得规范</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>代价：不优先保证物理/计算正确</li></ul>
+          <div style="background:var(--orange);border-radius:8px;padding:10px;text-align:center;color:#fff;margin-top:14px;font-size:13.5px;font-weight:700;">本项目角色：排版器</div>
+        </div>
+        <div class="card" style="border-top:5px solid var(--green); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:10px;">ChatGPT：通用对话+知识生成</div>
+          <div style="font-size:13px;color:var(--gray4);margin-bottom:10px;">目标：文本通顺 · 覆盖广 · 学术格式</div>
+          <ul class="point-list"><li><div class="dot dot-g"></div>优化方向：文本合理性、术语正确性</li><li><div class="dot dot-g"></div>结果：表述规范、结构完整</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>代价：工程物理理解弱，易机理幻觉</li></ul>
+          <div style="background:var(--green);border-radius:8px;padding:10px;text-align:center;color:#fff;margin-top:14px;font-size:13.5px;font-weight:700;">本项目角色：知识框架师</div>
+        </div>
+      </div>
+    </div>
+    <div id="ai-tab-1" class="tab-pane" style="flex:1;overflow:auto;">
+      <div class="three-col" style="height:100%; gap: 18px;">
+        <div class="card" style="border-top:5px solid var(--blue); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:10px;">DeepSeek：推理头大·生成头小</div>
+          <ul class="point-list"><li><div class="dot"></div>更擅长：公式匹配、单位校验、逻辑一致性、约束满足</li><li><div class="dot"></div>表现：能快速发现"数据矛盾、参数不合理、安全缺失"</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>不擅长：长篇排版、目录图表、精细格式</li></ul>
+        </div>
+        <div class="card" style="border-top:5px solid var(--orange); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--orange);margin-bottom:10px;">豆包：生成头大·推理头小</div>
+          <ul class="point-list"><li><div class="dot dot-o"></div>更擅长：预测下一个词、组织段落、保持格式</li><li><div class="dot dot-o"></div>表现：遇到错误参数不会质疑，只会继续写</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>不擅长：符号计算、物理校验、逻辑闭环、矛盾识别</li></ul>
+        </div>
+        <div class="card" style="border-top:5px solid var(--green); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:10px;">ChatGPT：生成与推理均衡·工程校验弱</div>
+          <ul class="point-list"><li><div class="dot dot-g"></div>更擅长：文本组织、学术表述、基础逻辑梳理</li><li><div class="dot dot-g"></div>表现：语言上高度合理，但物理上错误</li><li style="color:var(--red);"><div class="dot" style="background:var(--red)"></div>不擅长：加速器物理、辐射屏蔽、束流耦合等强专业领域</li></ul>
+        </div>
+      </div>
+    </div>
+    <div id="ai-tab-2" class="tab-pane" style="flex:1;overflow:auto;">
+      <div class="three-col" style="height:100%; gap: 18px;">
+        <div class="card" style="border-top:5px solid var(--blue); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:10px;">DeepSeek → 科研·理工·计算辅助</div>
+          <ul class="point-list"><li><div class="dot"></div>追求：准确、严谨、可推导、可验证</li><li><div class="dot"></div>工程场景表现：计算专家，格式排版弱</li></ul>
+          <div class="check-box" style="margin-top:14px;">✓ 仅适合计算校核环节</div>
+        </div>
+        <div class="card" style="border-top:5px solid var(--orange); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--orange);margin-bottom:10px;">豆包 → 日常对话·内容创作·办公</div>
+          <ul class="point-list"><li><div class="dot dot-o"></div>追求：稳定、好用、好看、易复制</li><li><div class="dot dot-o"></div>工程场景表现：格式专家，内容校对弱</li></ul>
+          <div class="check-box" style="margin-top:14px;border-color:var(--orange);background:#fff8e1;color:#7a4a00;">✓ 仅适合排版出稿环节</div>
+        </div>
+        <div class="card" style="border-top:5px solid var(--green); padding: 22px;">
+          <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:10px;">ChatGPT → 通用知识·学术写作</div>
+          <ul class="point-list"><li><div class="dot dot-g"></div>追求：表达自然、格式标准、覆盖面大</li><li><div class="dot dot-g"></div>工程场景：易出现机理幻觉、系统思维缺失</li></ul>
+          <div class="warn-box" style="margin-top:14px;">⚠ 强安全领域不可直接使用</div>
+        </div>
+      </div>
+    </div>
+    <div id="ai-tab-3" class="tab-pane" style="flex:1;overflow:auto;">
+      <div style="margin-bottom:12px; padding: 0 10px;">
+        <div class="bar-row"><div class="bar-label">物理推理</div><div class="bar-track"><div class="bar-fill" style="width:90%;background:var(--blue)"><span class="bar-val">DS 90</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:28%;background:var(--orange)"><span class="bar-val">豆 28</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:38%;background:var(--green)"><span class="bar-val">GPT 38</span></div></div></div>
+        <div class="bar-row" style="margin-top: 14px;"><div class="bar-label">文档格式</div><div class="bar-track"><div class="bar-fill" style="width:35%;background:var(--blue)"><span class="bar-val">DS 35</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:95%;background:var(--orange)"><span class="bar-val">豆 95</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:75%;background:var(--green)"><span class="bar-val">GPT 75</span></div></div></div>
+        <div class="bar-row" style="margin-top: 14px;"><div class="bar-label">安全校验</div><div class="bar-track"><div class="bar-fill" style="width:88%;background:var(--blue)"><span class="bar-val">DS 88</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:22%;background:var(--orange)"><span class="bar-val">豆 22</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:30%;background:var(--green)"><span class="bar-val">GPT 30</span></div></div></div>
+        <div class="bar-row" style="margin-top: 14px;"><div class="bar-label">系统思维</div><div class="bar-track"><div class="bar-fill" style="width:60%;background:var(--blue)"><span class="bar-val">DS 60</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:40%;background:var(--orange)"><span class="bar-val">豆 40</span></div></div></div>
+        <div class="bar-row"><div class="bar-label" style="opacity:0">-</div><div class="bar-track"><div class="bar-fill" style="width:70%;background:var(--green)"><span class="bar-val">GPT 70</span></div></div></div>
+      </div>
+      <div style="display:flex;gap:16px; padding-left: 10px; margin-top: 16px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);"><div style="width:14px;height:14px;background:var(--blue);border-radius:3px;"></div>DeepSeek</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);"><div style="width:14px;height:14px;background:var(--orange);border-radius:3px;"></div>豆包</div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);"><div style="width:14px;height:14px;background:var(--green);border-radius:3px;"></div>ChatGPT</div>
+      </div>
+      <div class="card" style="margin-top:16px;background:#fff5f5;border:1.5px solid #f5a0a0; padding: 18px;">
+        <div style="font-size:14px;font-weight:700;color:var(--red);margin-bottom:8px;">三模型共同缺陷（无论分工如何均存在）</div>
+        <div class="badge-row">
+          <span class="badge badge-r">伪造文献</span><span class="badge badge-r">无仿真能力</span><span class="badge badge-r">无闭环校验</span><span class="badge badge-r">无工程实践</span><span class="badge badge-r">无系统安全意识</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 16: GEMINI 第三方评审 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">引入第三方评审：Gemini盲测</div><div class="sh-s">验证假说的关键一步——独立评审结论与人工分析高度吻合</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">为何引入Gemini？</div>
+    <div class="card" style="margin-bottom:14px;background:linear-gradient(135deg,#f0f5ff,var(--blue-light));border:1.5px solid var(--gray3); padding: 24px 28px;">
+      <div style="display:flex;align-items:center;gap:18px;">
+        <div style="font-size:40px;">🔍</div>
+        <div style="font-size:14.5px;color:var(--text2);line-height:1.75;">为保持客观性，我们引入<strong style="color:var(--blue);">Gemini作为独立第三方评审</strong>，在其对三个方案背景完全未知的情况下，对方案的优缺点进行盲测分析。若Gemini的评审结论与我们基于底层逻辑得出的分析<strong>基本一致</strong>，则进一步验证了单一模型的局限性和分工差异的客观性。</div>
+      </div>
+    </div>
+    <div class="section-label">Gemini评审结论（节选）</div>
+    <div class="three-col" style="gap: 18px; flex: 1;">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:13.5px;font-weight:700;color:var(--blue);text-align:center;padding:8px;background:var(--blue-light);border-radius:6px;">方案一评审</div>
+        <div class="review-card review-pros" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✓ 优势</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">控制系统逻辑深度突出，FMEA风险分析完整，安全分级逻辑清晰</div>
+        </div>
+        <div class="review-card review-cons" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✗ 不足</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">核心反应器设计过于笼统，缺乏具体物理参数支撑，工程落地性欠缺</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:13.5px;font-weight:700;color:var(--orange);text-align:center;padding:8px;background:#fff2e5;border-radius:6px;">方案二评审</div>
+        <div class="review-card review-pros" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✓ 优势</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">工艺设备参数极其具体，多场景适配性强，具备商业化参考价值</div>
+        </div>
+        <div class="review-card review-cons" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✗ 不足</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">控制算法底层逻辑薄弱，屏蔽设计缺乏推导过程，文档结构碎片化</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:13.5px;font-weight:700;color:var(--green);text-align:center;padding:8px;background:#e8f8ee;border-radius:6px;">方案三评审</div>
+        <div class="review-card review-pros" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✓ 优势</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">EPC工程标准化最高，物理与热力学双重验证，全生命周期管理闭环</div>
+        </div>
+        <div class="review-card review-cons" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="review-title">✗ 不足</div>
+          <div style="font-size:13.5px;color:var(--text2);line-height:1.65;">控制逻辑偏重硬联锁轻软调节，水质场景单一，1MW参数对100kW场景过度设计</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:16px 24px; border-radius:12px;">
+      <div style="font-size:15px;font-weight:700;text-align:center;">✓ Gemini评审结论与我们的人工分析<span style="color:#7ab8ff;">基本一致</span>——进一步证明了单一模型局限性的客观性</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 17: 三方案对比 ==================== -->
+<div class="slide" data-section="2" id="slide-scheme-tabs">
+  <div class="sh"><div><div class="sh-t">三套设计方案对比分析</div><div class="sh-s">方案一 vs 方案二 vs 方案三 · 点击标签切换</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="tabs">
+      <div class="tab-btn tb-ds active" onclick="switchSchemeTab(0)">方案一：上海光源</div>
+      <div class="tab-btn tb-db" onclick="switchSchemeTab(1)">方案二：中广核</div>
+      <div class="tab-btn tb-gpt" onclick="switchSchemeTab(2)">方案三：合肥光源</div>
+    </div>
+    <div id="scheme-tab-0" class="tab-pane active" style="flex:1;">
+      <div style="font-size:14px;color:var(--gray4);margin-bottom:12px;font-style:italic; padding-left: 6px;">《大语言模型辅助设计——用于污水处理的辐照电子加速器全流程工程化初步设计》</div>
+      <div class="two-col" style="flex:1; gap: 20px;">
+        <div class="card review-card review-pros" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✓ 核心优势（3项）</div>
+          <ul class="point-list">
+            <li><div class="dot dot-g"></div><strong>顶级控制系统逻辑：</strong>构建了四层控制架构（毫秒级硬实时/秒级束流/分钟级工艺/安全联锁），提出独创MIMO多变量耦合控制矩阵</li>
+            <li><div class="dot dot-g"></div><strong>详尽FMEA与风险分级：</strong>失效模式分析细致，安全分级1-IV级，应急预案逻辑清晰</li>
+            <li><div class="dot dot-g"></div><strong>清晰的厂房布局逻辑：</strong>辐射源集中隔离、水处理流向单向、控制系统独立布置三大黄金原则</li>
+          </ul>
+        </div>
+        <div class="card review-card review-cons" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✗ 主要缺陷（3项）</div>
+          <ul class="point-list">
+            <li><div class="dot" style="background:var(--red)"></div><strong>核心反应器过于笼统：</strong>仅给出2-5cm水层、1-5m/s流速的宽泛范围，缺乏流体力学具体结构</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>工程落地性欠缺：</strong>缺乏P&ID仪表位号，设备选型停留在参考级别，未细化到材质和规格</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>缺乏物理热力学校验：</strong>能量平衡和剂量仅停留在公式估算，没有严谨的模拟校验</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div id="scheme-tab-1" class="tab-pane" style="flex:1;">
+      <div style="font-size:14px;color:var(--gray4);margin-bottom:12px;font-style:italic; padding-left: 6px;">《中广核废水处理专用辐照电子加速器全流程工程化初步设计》</div>
+      <div class="two-col" style="flex:1; gap: 20px;">
+        <div class="card review-card review-pros" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✓ 核心优势（4项）</div>
+          <ul class="point-list">
+            <li><div class="dot dot-g"></div><strong>多场景强适配性：</strong>针对印染/制革/放射性废水定制化全工艺流程</li>
+            <li><div class="dot dot-g"></div><strong>核心工艺设备极具体：</strong>收缩段锥角20°、316L喷嘴、Q235+PTFE防腐等硬核参数</li>
+            <li><div class="dot dot-g"></div><strong>辅助系统设计完备：</strong>真空系统、冷却系统、应急冷却水箱详细工程选型</li>
+            <li><div class="dot dot-g"></div><strong>经济性指标接地气：</strong>单机造价800万、处理单价1.13元/m³，商业参考价值高</li>
+          </ul>
+        </div>
+        <div class="card review-card review-cons" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✗ 主要缺陷（3项）</div>
+          <ul class="point-list">
+            <li><div class="dot" style="background:var(--red)"></div><strong>控制算法底层薄弱：</strong>缺乏束流与水流联动的PID底层逻辑</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>屏蔽设计无推导：</strong>直接给出"2150cm重混凝土"结论，缺乏衰减计算过程</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>文档结构碎片化：</strong>部分内容偏向产品说明书，非严谨工程初步设计</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div id="scheme-tab-2" class="tab-pane" style="flex:1;">
+      <div style="font-size:14px;color:var(--gray4);margin-bottom:12px;font-style:italic; padding-left: 6px;">《难降解有机废水处理用 10MeV/1MW 电子束辐照加速器工程化初步设计》</div>
+      <div class="two-col" style="flex:1; gap: 20px;">
+        <div class="card review-card review-pros" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✓ 核心优势（4项）</div>
+          <ul class="point-list">
+            <li><div class="dot dot-g"></div><strong>极致EPC工程标准化：</strong>P&ID管道仪表流程图概念完整，仪表位号（LIC-101、FIT-104）精确到小数点</li>
+            <li><div class="dot dot-g"></div><strong>硬核物理热力学双重验证：</strong>MCNP蒙特卡洛验证剂量，钛窗力学强度（最大挠度、弯曲应力）工程计算</li>
+            <li><div class="dot dot-g"></div><strong>极详尽设备清单与材质规范：</strong>钛窗TA2、6061铝合金格栅、316L过流部件</li>
+            <li><div class="dot dot-g"></div><strong>全生命周期管理闭环：</strong>施工安装→FAT验收→四级调试→备品备件寿命管理</li>
+          </ul>
+        </div>
+        <div class="card review-card review-cons" style="border-width:1.5px; padding: 24px;">
+          <div class="review-title">✗ 主要缺陷（3项）</div>
+          <ul class="point-list">
+            <li><div class="dot" style="background:var(--red)"></div><strong>控制逻辑重硬联锁轻软调节：</strong>SIS做得最好，但动态束流/流量平衡策略不足</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>水质场景单一：</strong>仅针对难降解有机废水，缺乏特种废水延展性</li>
+            <li><div class="dot" style="background:var(--red)"></div><strong>1MW功率设计壁垒：</strong>部分参数对100kW场景存在过度设计</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 18: 过渡-融合策略 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">优势互补：融合三方案打造终极版</div><div class="sh-s">从"各有所长"到"系统自洽"的协同策略</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;">
+    <div style="max-width:860px;width:100%;margin:0 auto;">
+      <div style="display:flex;align-items:center;justify-content:center;gap:20px;margin-bottom:30px;">
+        <div style="text-align:center;padding:18px 22px;background:linear-gradient(135deg,var(--blue-light),#e0ecff);border:2px solid var(--blue2);border-radius:10px;width:170px;">
+          <div style="font-size:19px;font-weight:900;color:var(--blue);">方案一</div>
+          <div style="font-size:14px;color:var(--text2);margin-top:4px;">大脑</div>
+          <div style="font-size:12px;color:var(--blue3);">系统工程</div>
+        </div>
+        <div style="font-size:26px;color:var(--blue3);font-weight:900;">+</div>
+        <div style="text-align:center;padding:18px 22px;background:#fff2e5;border:2px solid var(--orange);border-radius:10px;width:170px;">
+          <div style="font-size:19px;font-weight:900;color:var(--orange);">方案二</div>
+          <div style="font-size:14px;color:var(--text2);margin-top:4px;">骨肉</div>
+          <div style="font-size:12px;color:var(--orange);">工业标准</div>
+        </div>
+        <div style="font-size:26px;color:var(--blue3);font-weight:900;">+</div>
+        <div style="text-align:center;padding:18px 22px;background:#e8f8ee;border:2px solid var(--green);border-radius:10px;width:170px;">
+          <div style="font-size:19px;font-weight:900;color:var(--green);">方案三</div>
+          <div style="font-size:14px;color:var(--text2);margin-top:4px;">灵魂</div>
+          <div style="font-size:12px;color:var(--green);">严谨推导</div>
+        </div>
+        <div style="font-size:26px;color:var(--blue3);font-weight:900;">=</div>
+        <div style="text-align:center;padding:18px 22px;background:linear-gradient(135deg,#061a4a,#0a3d91);border:2px solid rgba(255,255,255,.3);border-radius:10px;width:170px;">
+          <div style="font-size:19px;font-weight:900;color:#fff;">终极版</div>
+          <div style="font-size:14px;color:rgba(255,255,255,.75);margin-top:4px;">综合方案</div>
+          <div style="font-size:12px;color:rgba(255,255,255,.5);">物理闭环</div>
+        </div>
+      </div>
+      <div class="section-label" style="margin-bottom: 12px;">五大融合模块规划</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="card" style="display:flex;align-items:center;gap:16px;padding:14px 20px;">
+          <div style="font-size:18px;font-weight:900;color:var(--blue);width:24px;">①</div>
+          <div style="flex:1;font-size:14.5px;color:var(--text2);"><strong>核心物理与工艺计算</strong>（取自方案三）— MCNP验证、热力学、射程推导</div>
+          <div style="font-size:11px;background:#e8f8ee;color:var(--green);padding:4px 10px;border-radius:10px;font-weight:700;">方案三</div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;gap:16px;padding:14px 20px;">
+          <div style="font-size:18px;font-weight:900;color:var(--blue);width:24px;">②</div>
+          <div style="flex:1;font-size:14.5px;color:var(--text2);"><strong>核心设备与反应器设计</strong>（取自方案二+方案三）— 材质、喷嘴、收缩段</div>
+          <div style="display:flex;gap:6px;"><div style="font-size:11px;background:#fff2e5;color:var(--orange);padding:4px 10px;border-radius:10px;font-weight:700;">方案二</div><div style="font-size:11px;background:#e8f8ee;color:var(--green);padding:4px 10px;border-radius:10px;font-weight:700;">方案三</div></div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;gap:16px;padding:14px 20px;">
+          <div style="font-size:18px;font-weight:900;color:var(--blue);width:24px;">③</div>
+          <div style="flex:1;font-size:14.5px;color:var(--text2);"><strong>自动化控制与安全联锁</strong>（取自方案一+方案三）— MIMO控制矩阵、SIS联锁</div>
+          <div style="display:flex;gap:4px;"><div style="font-size:11px;background:var(--blue-light);color:var(--blue);padding:4px 10px;border-radius:10px;font-weight:700;">方案一</div><div style="font-size:11px;background:#e8f8ee;color:var(--green);padding:4px 10px;border-radius:10px;font-weight:700;">方案三</div></div>
+        </div>
+        <div class="card" style="display:flex;align-items:center;gap:16px;padding:14px 20px;">
+          <div style="font-size:18px;font-weight:900;color:var(--blue);width:24px;">④⑤</div>
+          <div style="flex:1;font-size:14.5px;color:var(--text2);"><strong>场景适配+项目执行规范管理</strong>（取自方案二+方案一/三）</div>
+          <div style="display:flex;gap:4px;"><div style="font-size:11px;background:#fff2e5;color:var(--orange);padding:4px 10px;border-radius:10px;font-weight:700;">方案二</div><div style="font-size:11px;background:var(--blue-light);color:var(--blue);padding:4px 10px;border-radius:10px;font-weight:700;">方案一</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 19: 终极方案来源图 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">终极方案：系统四大核心模块</div><div class="sh-s">各模块最优来源追溯</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;flex:1;">
+      <div class="card" style="border-top:5px solid var(--blue2);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="font-size:16px;font-weight:700;color:var(--blue);display:flex;align-items:center;gap:10px;">⚡ 能量引擎<div style="font-size:11px;background:#fff2e5;color:var(--orange);padding:3px 8px;border-radius:8px;font-weight:700;">材质+场景 → 方案二</div></div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">加速器与束流系统。10 MeV S波段行波LINAC，100 kW average power，150 Hz扫描频率，TA2钛窗50 μm</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+          <span class="tag tag-ds">DS：能量推导</span><span class="tag tag-db">豆包：工艺场景</span>
+        </div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--orange);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="font-size:16px;font-weight:700;color:var(--orange);display:flex;align-items:center;gap:10px;">💧 核心手术台<div style="font-size:11px;background:#e8f8ee;color:var(--green);padding:3px 8px;border-radius:8px;font-weight:700;">严谨推导 → 方案三</div></div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">射流反应器。水膜厚度 45 mm，宽度 1.20 m，24 不锈钢喷嘴，20°收缩段整流，进水 DN200/出水 DN250</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+          <span class="tag tag-ds">DS：水膜计算</span><span class="tag tag-db">豆包：材质工艺</span>
+        </div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--green);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="font-size:16px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:10px;">🧠 智能大脑<div style="font-size:11px;background:var(--blue-light);color:var(--blue);padding:3px 8px;border-radius:8px;font-weight:700;">控制逻辑 → 方案一</div></div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">MIMO多变量耦合控制系统。前馈+PID反馈，电磁流量计实时采集，毫秒级动态调节束流与RF功率</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+          <span class="tag tag-ds">DS：算法逻辑</span><span class="tag tag-gpt">GPT：架构设计</span>
+        </div>
+      </div>
+      <div class="card" style="border-top:5px solid var(--red);display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div style="font-size:16px;font-weight:700;color:var(--red);display:flex;align-items:center;gap:10px;">🛡️ 绝对装甲<div style="font-size:11px;background:#e8f8ee;color:var(--green);padding:3px 8px;border-radius:8px;font-weight:700;">联锁逻辑 → 方案一/三</div></div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">安全防护系统。100 cm重晶石混凝土物理屏蔽，SIS硬联锁响应时间&lt;10 ms，纯硬件切断高压</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+          <span class="tag tag-ds">DS：屏蔽计算</span><span class="tag tag-gpt">GPT：联锁逻辑</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 20: 系统耦合断层 ==================== -->
+<div class="slide" data-section="2">
+  <div class="sh"><div><div class="sh-t">意外的转折：系统耦合断层</div><div class="sh-s">三AI一致诊断——模块正确 ≠ 系统可行</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="card" style="margin-bottom:14px;background:#fff5f5;border:2px solid var(--red); padding: 22px;">
+      <div style="font-size:15px;font-weight:700;color:var(--red);margin-bottom:10px;">⚠ 三模型独立复查，给出了惊人一致的诊断</div>
+      <div style="font-size:14px;color:var(--text2);line-height:1.75;">将融合方案分别喂给DeepSeek、豆包、ChatGPT进行交叉复查。三个AI经独立审查后，<strong style="color:var(--red);">得出了完全一致的结论</strong>：</div>
+      <div style="background:var(--red);color:#fff;border-radius:8px;padding:14px 18px;margin-top:12px;font-size:14px;font-weight:700;text-align:center; letter-spacing: 0.5px;">"这份方案模块化是正确的，但系统耦合极不完整；多个局部正确的子系统被强行拼凑，但系统之间根本没有真正完成物理闭环。"</div>
+    </div>
+    <div class="two-col" style="gap: 20px;">
+      <div class="failure-card fc-red" style="padding: 22px;">
+        <div style="font-size:14.5px;font-weight:700;color:var(--red);margin-bottom:10px;">❌ 耦合断层示例一：时间滞后缺失</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">静态的功率和水膜厚度是对的，但AI<strong>忽略了流体波动时控制系统的时间滞后</strong>——流量变化响应信号的延迟没有被引入控制逻辑，导致剂量均匀性在动态工况下无法保障。</div>
+      </div>
+      <div class="failure-card fc-red" style="padding: 22px;">
+        <div style="font-size:14.5px;font-weight:700;color:var(--red);margin-bottom:10px;">❌ 耦合断层示例二：热力学动态边界缺失</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">钛窗材质选对了，但AI<strong>忽略了持续高功率电子束穿透时引发的动态热力学崩溃</strong>——静态热平衡计算不代表实际运行中的瞬态热应力，需要配备高速风刀主动冷却。</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px;background:#e8f8ee;border:1.5px solid var(--green); padding: 20px 24px;">
+      <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:8px;">✓ 解决方案：人工干预 + 强耦合约束</div>
+      <div style="font-size:14px;color:var(--text2);line-height:1.7;">通过<strong>优化系统级提示词</strong>，并辅以<strong>人工逻辑干预</strong>，强制要求AI建立参数间的强耦合约束关系——例如将流体力学的停留时间与剂量控制的响应延迟进行联立。经过反复"诊断-修正-再审查"，最终冻结出具备全系统物理逻辑自洽的终极设计方案。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 21: CHAPTER 3 ==================== -->
+<div class="slide chapter-slide" data-section="3">
+  <div class="chapter-num">03</div>
+  <div class="chapter-inner">
+    <div class="chapter-label">Chapter 03</div>
+    <div class="chapter-line"></div>
+    <div class="chapter-title">案例实证<br>加速器全系统工程设计</div>
+    <div class="chapter-sub">以AI协同机制产出的终极方案为基础，通过完整的参数推导与计算验证，实证多模型协同机制的有效性</div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 22: 案例引语 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">集三家之长：打造"超级净水工厂"</div><div class="sh-s">方案一的大脑 · 方案二的骨肉 · 方案三的灵魂</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;align-items:center;">
+    <div style="max-width:800px;width:100%;text-align:center;">
+      <div style="font-size:64px;margin-bottom:24px;">🏭</div>
+      <div style="font-size:30px;font-weight:900;color:var(--blue);margin-bottom:18px;line-height:1.35;">10 MeV 电子束废水处理系统</div>
+      <div style="font-size:16px;color:var(--text2);margin-bottom:36px;line-height:1.8; padding: 0 16px;">以下将通过展示这套系统的核心图纸与参数计算过程，实证"多AI协同与交叉验证机制"的有效性。每一个设计参数背后，都有严格的物理推导。</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:16px;margin-bottom:32px;">
+        <div style="background:var(--blue-light);border-radius:12px;padding:18px 12px;border:1.5px solid var(--gray3);"><div style="font-size:24px;font-weight:900;color:var(--blue);">10 MeV</div><div style="font-size:12px;color:var(--gray4);margin-top:6px; font-weight:700;">电子束能量</div></div>
+        <div style="background:#fff2e5;border-radius:12px;padding:18px 12px;border:1.5px solid #f7c99a;"><div style="font-size:24px;font-weight:900;color:var(--orange);">100 kW</div><div style="font-size:12px;color:var(--gray4);margin-top:6px; font-weight:700;">束流功率</div></div>
+        <div style="background:#e8f8ee;border-radius:12px;padding:18px 12px;border:1.5px solid #9de0b8;"><div style="font-size:24px;font-weight:900;color:var(--green);">2330 t/d</div><div style="font-size:12px;color:var(--gray4);margin-top:6px; font-weight:700;">日处理能力</div></div>
+        <div style="background:#f0e8ff;border-radius:12px;padding:18px 12px;border:1.5px solid #d0a0f0;"><div style="font-size:24px;font-weight:900;color:#6a00c9;">1.5 元/t</div><div style="font-size:12px;color:var(--gray4);margin-top:6px; font-weight:700;">单吨处理成本</div></div>
+      </div>
+      <div class="card" style="background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:18px 24px; border-radius:12px;">
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px;">大语言模型辅助下的完美闭环</div>
+        <div style="font-size:13px;color:rgba(255,255,255,.75);">方案一的大脑与防线（系统工程）× 方案二的骨肉肌理（工业标准）× 方案三的数理灵魂（严谨推导）</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 23: 全系统工程总图 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">全系统工程总图</div><div class="sh-s">点击下方按钮跳转到各子系统详介</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 20px;gap:10px;">
+    <div style="flex:1;position:relative;overflow:hidden;border-radius:8px;background:#000;">
+      <img src="img_system.jpg" alt="全系统总图" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;">
+      <div onclick="goSlide(23)" style="background:var(--blue);color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;transition:opacity .2s;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">⚡ 能量引擎<br><span style="font-size:10px;opacity:.8;">加速器束流系统</span></div>
+      <div onclick="goSlide(24)" style="background:#5a7ab8;color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">🔬 钛窗组件<br><span style="font-size:10px;opacity:.8;">真空/大气界面</span></div>
+      <div onclick="goSlide(26)" style="background:#3a6a9a;color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">💧 射流反应器<br><span style="font-size:10px;opacity:.8;">核心处理单元</span></div>
+      <div onclick="goSlide(28)" style="background:#2a5a8a;color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">🧠 控制系统<br><span style="font-size:10px;opacity:.8;">MIMO智能调控</span></div>
+      <div onclick="goSlide(29)" style="background:#1a4a7a;color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">🛡️ 安全防线<br><span style="font-size:10px;opacity:.8;">物理+SIS双保障</span></div>
+      <div onclick="goSlide(30)" style="background:#0a3a6a;color:#fff;border-radius:8px;padding:8px 10px;text-align:center;cursor:pointer;font-size:11.5px;font-weight:700;" onmouseover="this.style.opacity='.8'" onmouseout="this.style.opacity='1'">🌍 应用与成本<br><span style="font-size:10px;opacity:.8;">多场景+经济性</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 24: 能量引擎：加速器与束流系统 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">能量引擎：加速器与束流系统</div><div class="sh-s">系统的心脏——从LaB₆电子枪到1.2 m均匀辐照光幕</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 24px;gap:10px;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#000;position:relative;">
+      <img src="img_accelerator.jpg" alt="加速器束流系统" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div class="two-col" style="gap:10px;">
+      <div class="card" style="padding:14px 20px;">
+        <div class="card-title">系统组成（从左到右）</div>
+        <ul class="point-list">
+          <li><div class="dot"></div><strong>LaB₆热阴极电子枪：</strong>产生稳定连续束流，完成约100 keV预加速</li>
+          <li><div class="dot"></div><strong>S波段行波LINAC（5.0 m）：</strong>RF频率2856 MHz，将电子加速至<span class="cparam" onclick="openModal('10mev')">10 MeV</span></li>
+          <li><div class="dot"></div><strong>90°弯转磁铁：</strong>将电子束转为垂直向下</li>
+          <li><div class="dot"></div><strong>扫描磁铁<span class="cparam" onclick="openModal('150hz')">150 Hz</span>：</strong>横向扫描形成1.20 m均匀辐照光幕</li>
+          <li><div class="dot"></div><strong>TA2钛窗<span class="cparam" onclick="openModal('50um')">50 μm</span>：</strong>真空与大气的关键隔离界面</li>
+        </ul>
+      </div>
+      <div class="card" style="padding:14px 20px;">
+        <div class="card-title">核心参数（点击查看推导）</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="background:var(--blue-light);border-radius:8px;padding:12px;text-align:center;cursor:pointer; border: 1px solid var(--gray3);" onclick="openModal('10mev')">
+            <div style="font-size:22px;font-weight:900;color:var(--blue);">10 MeV</div>
+            <div style="font-size:11px;color:var(--gray4);margin-top:4px; font-weight:700;">电子束能量</div>
+            <div style="font-size:11px;color:var(--blue2);margin-top:4px;">点击查看选取依据 →</div>
+          </div>
+          <div style="background:#fff2e5;border-radius:8px;padding:12px;text-align:center;cursor:pointer; border: 1px solid #f7c99a;" onclick="openModal('100kw')">
+            <div style="font-size:22px;font-weight:900;color:var(--orange);">100 kW</div>
+            <div style="font-size:11px;color:var(--gray4);margin-top:4px; font-weight:700;">平均束流功率</div>
+            <div style="font-size:11px;color:var(--orange);margin-top:4px;">点击查看推导过程 →</div>
+          </div>
+          <div style="background:#e8f8ee;border-radius:8px;padding:12px;text-align:center;cursor:pointer; border: 1px solid #9de0b8;" onclick="openModal('150hz')">
+            <div style="font-size:22px;font-weight:900;color:var(--green);">150 Hz</div>
+            <div style="font-size:11px;color:var(--gray4);margin-top:4px; font-weight:700;">扫描频率</div>
+            <div style="font-size:11px;color:var(--green);margin-top:4px;">点击查看丁瑞准则 →</div>
+          </div>
+          <div style="background:#f0e8ff;border-radius:8px;padding:12px;text-align:center;cursor:pointer; border: 1px solid #d0a0f0;" onclick="openModal('50um')">
+            <div style="font-size:22px;font-weight:900;color:#6a00c9;">50 μm</div>
+            <div style="font-size:11px;color:var(--gray4);margin-top:4px; font-weight:700;">TA2钛窗厚度</div>
+            <div style="font-size:11px;color:#6a00c9;margin-top:4px;">点击查看力热验算 →</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 25: 钛窗组件 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">钛窗组件：真空与大气的关键接口</div><div class="sh-s">TA2工业纯钛箔隔离窗——既防大气压，又不耗能量</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 24px;gap:10px;flex-direction:row;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#000;">
+      <img src="img_tiwindow.jpg" alt="钛窗剖面图" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="width:360px;display:flex;flex-direction:column;gap:10px;">
+      <div class="card" style="padding: 18px 20px;">
+        <div class="card-title">结构组成</div>
+        <ul class="point-list">
+          <li><div class="dot"></div><strong>TA2钛箔（<span class="cparam" onclick="openModal('50um')">50 μm</span>）：</strong>核心隔离薄膜，低Z材料最小化能量损失（仅~1%）</li>
+          <li><div class="dot"></div><strong>6061铝合金支撑格栅：</strong>应对大气压差（~0.1 MPa）与热负荷耦合形变</li>
+          <li><div class="dot"></div><strong>精密压缩环密封：</strong>保证真空侧 ~10⁻⁶ mbar 高真空</li>
+          <li><div class="dot"></div><strong>差压支撑结构：</strong>均匀分配大气压力至铝合金格栅</li>
+        </ul>
+      </div>
+      <div class="card" style="background:#fff8e1;border-color:#f7c99a; padding: 18px 20px;">
+        <div class="card-title" style="color:var(--orange);">为何选择钛而非不锈钢？</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.7;">
+          ChatGPT典型错误：建议使用普通不锈钢束窗。<br><br>
+          钛合金的三大关键优势：<br>
+          • <strong>低Z（Z=22）：</strong>对10 MeV电子能量损失极小<br>
+          • <strong>高热导：</strong>利于热量快速传导至风冷系统<br>
+          • <strong>高真空相容性：</strong>不释放气体，维持束线真空
+        </div>
+      </div>
+      <div class="card" style="cursor:pointer;border:1.5px solid var(--blue2); padding: 14px 20px;" onclick="openModal('50um')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:28px;">🔢</div>
+          <div><div style="font-size:14px;font-weight:700;color:var(--blue);">点击查看完整力学+热学验算</div><div style="font-size:12px;color:var(--gray4); margin-top:2px;">安全系数 88.7 · 强化冷却后 123°C</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 26: 水膜机理图 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">射流反应器：水膜形成与剂量沉积机理</div><div class="sh-s">24喷嘴阵列 → 20°收缩整流 → 均匀薄层水膜 → 高能电子束辐照</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:8px 20px;gap:8px;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#f0f5ff;">
+      <img src="img_waterfilm.jpg" alt="水膜形成机理图" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;">
+      <div style="background:var(--blue-light);border-radius:7px;padding:8px;text-align:center;border:1px solid var(--gray3);">
+        <div style="font-size:11.5px;font-weight:700;color:var(--blue);">① 多喷嘴注射</div>
+        <div style="font-size:10px;color:var(--gray4);margin-top:2px;">24个射流</div>
+      </div>
+      <div style="background:var(--blue-light);border-radius:7px;padding:8px;text-align:center;border:1px solid var(--gray3);">
+        <div style="font-size:11.5px;font-weight:700;color:var(--blue);">② 射流汇聚</div>
+        <div style="font-size:10px;color:var(--gray4);margin-top:2px;">流场合并</div>
+      </div>
+      <div style="background:var(--blue-light);border-radius:7px;padding:8px;text-align:center;border:1px solid var(--gray3);">
+        <div style="font-size:11.5px;font-weight:700;color:var(--blue);">③ 20°收缩整流</div>
+        <div style="font-size:10px;color:var(--gray4);margin-top:2px;">流速稳定</div>
+      </div>
+      <div style="background:#e8f8ee;border-radius:7px;padding:8px;text-align:center;border:1px solid #9de0b8;cursor:pointer;" onclick="openModal('45mm')">
+        <div style="font-size:11.5px;font-weight:700;color:var(--green);">④ 稳定水膜</div>
+        <div style="font-size:10px;color:var(--green);margin-top:2px;"><span class="cparam" style="font-size:10px;" onclick="openModal('45mm')">45 mm</span> 厚度</div>
+      </div>
+      <div style="background:#f0e8ff;border-radius:7px;padding:8px;text-align:center;border:1px solid #d0a0f0;">
+        <div style="font-size:11.5px;font-weight:700;color:#6a00c9;">⑤ 电子束辐照</div>
+        <div style="font-size:10px;color:#6a00c9;margin-top:2px;">150 Hz扫描</div>
+      </div>
+      <div style="background:#fff2e5;border-radius:7px;padding:8px;text-align:center;border:1px solid #f7c99a;cursor:pointer;" onclick="openModal('capacity')">
+        <div style="font-size:11.5px;font-weight:700;color:var(--orange);">⑥ 剂量均匀区</div>
+        <div style="font-size:10px;color:var(--orange);margin-top:2px;">~3.52 kGy</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 27: 射流反应器参数 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">射流反应器：核心参数推导</div><div class="sh-s">水膜厚度 → 管径选型 · 每步均有物理依据（点击数值查看详情）</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 24px;gap:10px;flex-direction:row;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#000;">
+      <img src="img_reactor.jpg" alt="射流反应器剖面" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="width:400px;display:flex;flex-direction:column;gap:10px;">
+      <div class="card" style="cursor:pointer; padding: 16px 20px;" onclick="openModal('45mm')">
+        <div class="card-title">① 水膜厚度推导 <span style="color:var(--blue2);font-size:11px;">点击查看完整过程 →</span></div>
+        <div class="flow">
+          <div class="flow-box">NIST ESTAR</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">射程 5.3 cm</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">× 0.85</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-result">45 mm</div>
+        </div>
+      </div>
+      <div class="card" style="cursor:pointer; padding: 16px 20px;" onclick="openModal('flowrate')">
+        <div class="card-title">② 水流速度选取 <span style="color:var(--blue2);font-size:11px;">点击查看选取依据 →</span></div>
+        <div class="flow">
+          <div class="flow-box">丁瑞论文标准</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">0.3–0.8 m/s</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-result">V = 0.50 m/s</div>
+        </div>
+      </div>
+      <div class="card" style="cursor:pointer; padding: 16px 20px;" onclick="openModal('pipe')">
+        <div class="card-title">③ 管径选型推导 <span style="color:var(--blue2);font-size:11px;">点击查看推导 →</span></div>
+        <div class="flow">
+          <div class="flow-box">连续性方程</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">理论径 150 mm</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-result">DN200 / DN250</div>
+        </div>
+      </div>
+      <div class="card" style="background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:16px 20px; border-radius:10px;">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:8px;">✓ 系统物理自洽验证</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+          <div style="background:rgba(255,255,255,.1);border-radius:5px;padding:8px;text-align:center;"><div style="font-weight:900;font-size:15px;">45 mm</div><div style="opacity:.7; margin-top:2px;">水膜厚度</div></div>
+          <div style="background:rgba(255,255,255,.1);border-radius:5px;padding:8px;text-align:center;"><div style="font-weight:900;font-size:15px;">0.50 m/s</div><div style="opacity:.7; margin-top:2px;">流速</div></div>
+          <div style="background:rgba(255,255,255,.1);border-radius:5px;padding:8px;text-align:center;"><div style="font-weight:900;font-size:15px;">DN200</div><div style="opacity:.7; margin-top:2px;">进水管</div></div>
+          <div style="background:rgba(255,255,255,.1);border-radius:5px;padding:8px;text-align:center;"><div style="font-weight:900;font-size:15px;">DN250</div><div style="opacity:.7; margin-top:2px;">出水管</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 28: 产能与温升计算 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">产能计算与热平衡验证</div><div class="sh-s">从流体参数推导日处理量，验证水温升高安全范围（点击查看详情）</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="two-col" style="flex:1;gap:20px;">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div class="card-title">日处理量推导 <span style="cursor:pointer;color:var(--blue2);font-size:11px;" onclick="openModal('capacity')">点击查看完整计算 →</span></div>
+        <div class="flow" style="flex-wrap:nowrap; margin-top: 8px;">
+          <div class="flow-box">ṁ=27.0 kg/s</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">×86400 s/d</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-box">÷1000</div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-result">2330 t/d</div>
+        </div>
+        <div class="formula-box" style="margin-top: 14px;">ṁ = ρ·W·h·V = 1000×1.2×0.045×0.5 = 27.0 kg/s</div>
+        <div class="formula-box">Q = 27.0 × 86.4 = 2332.8 t/d ≈ 2330 t/d</div>
+        <div class="result-box" style="margin-top:auto; padding: 14px 20px;">
+          <div class="result-num">2330 t/d</div>
+          <div class="result-label">系统理论日处理能力</div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px; padding: 24px;">
+        <div class="card-title">温升热平衡验算</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.7;">高能辐照反应在毫秒级完成，几乎无热量积累。100 kW总功率下，水体理论温升极小：</div>
+        <div class="formula-box" style="margin-top: 8px;">ΔT = P<sub>dep</sub> / (ṁ·c<sub>p</sub>)</div>
+        <div class="formula-box">ΔT = 94500 / (27.0 × 4180) = 94500 / 112860</div>
+        <div class="formula-box">ΔT ≈ 0.837 K</div>
+        <div class="check-box" style="padding: 10px 14px;">✓ 0.837 K &lt; 1 K，水质无热失效风险，无需额外冷却</div>
+        <div class="card" style="margin-top:auto;background:#fff8e1;border-color:#f7c99a;padding:12px 14px; border-radius: 8px;">
+          <div style="font-size:13.5px;color:var(--text2); line-height:1.6;"><strong style="color:var(--orange);">物理逻辑闭环：</strong>从射程推导厚度 → 由厚度推导管径 → 由管径算流量 → 由流量核算热平衡。这套推导正是克服AI"模块碎片化"幻觉的最佳例证。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 29: MIMO控制系统 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">智能大脑：MIMO多变量耦合控制系统</div><div class="sh-s">应对水流波动的毫秒级"自动驾驶"</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 24px;gap:10px;flex-direction:row;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#f8faff;">
+      <img src="img_mimo.jpg" alt="MIMO控制系统图" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="width:360px;display:flex;flex-direction:column;gap:10px;">
+      <div class="card" style="background:var(--blue-light);border-color:var(--gray3); padding: 18px 20px;">
+        <div class="card-title">什么是MIMO多变量耦合控制？</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.7;"><strong>MIMO = Multiple Input, Multiple Output</strong><br><br>传统控制：每个参数独立调节（单变量）<br>MIMO控制：多个输入同时感知，多个输出联动响应，各变量之间的耦合关系被明确建模</div>
+      </div>
+      <div class="card" style="padding: 18px 20px;">
+        <div class="card-title">原理：水流变化 → 电子枪联动</div>
+        <div style="display:flex;align-items:center;gap:12px;margin:10px 0;">
+          <div style="background:#fff2e5;border-radius:8px;padding:10px 12px;text-align:center;flex:1;font-size:13px;font-weight:700;color:var(--orange); line-height:1.5;">水流变大<br><span style="font-size:11px;font-weight:400;color:var(--text2);">电磁流量计检测</span></div>
+          <div style="font-size:24px;color:var(--blue2);font-weight:900;">→</div>
+          <div style="background:var(--blue-light);border-radius:8px;padding:10px 12px;text-align:center;flex:1;font-size:13px;font-weight:700;color:var(--blue); line-height:1.5;">电子枪火力加大<br><span style="font-size:11px;font-weight:400;color:var(--text2);">束流功率增加</span></div>
+        </div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.7;">前馈+PID反馈算法在<strong>毫秒级</strong>内动态调节束流与RF功率，确保水体单位体积吸收剂量始终恒定为~3.52 kGy</div>
+      </div>
+      <div class="card" style="background:#e8f8ee;border-color:#9de0b8; padding: 18px 20px;">
+        <div style="font-size:13.5px;font-weight:700;color:var(--green);margin-bottom:8px;">三层控制架构</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.8;">
+          🖥️ <strong>SCADA监督层：</strong>过程可视化、历史趋势<br>
+          🔧 <strong>PLC控制层（MIMO）：</strong>实时束流/流量/剂量耦合调节<br>
+          ⚡ <strong>现场设备层：</strong>电子枪、RF加速单元、水泵VFD、在线剂量仪
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 30: 安全防线 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">绝对装甲：双重安全防线</div><div class="sh-s">物理屏蔽 + SIS硬联锁——构筑不可逾越的安全底线</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:10px 24px;gap:10px;flex-direction:row;">
+    <div style="flex:1;border-radius:8px;overflow:hidden;background:#f8faff;">
+      <img src="img_safety.jpg" alt="安全防护系统" style="width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;">
+    </div>
+    <div style="width:360px;display:flex;flex-direction:column;gap:10px;">
+      <div class="card" style="border-top:5px solid var(--blue2); padding: 20px 22px;">
+        <div class="card-title">① 物理防线：重晶石混凝土屏蔽墙</div>
+        <ul class="point-list">
+          <li><div class="dot"></div>基于轫致辐射能量衰减计算，墙体厚度 <strong>100 cm</strong></li>
+          <li><div class="dot"></div>重晶石混凝土密度高，同等厚度屏蔽效果优于普通混凝土</li>
+          <li><div class="dot"></div>迷宫式入口设计，防止直接辐射泄漏</li>
+          <li><div class="dot"></div>符合 GB 18871-2002 辐射防护标准</li>
+        </ul>
+      </div>
+      <div class="card" style="border-top:5px solid var(--red); padding: 20px 22px;">
+        <div class="card-title" style="color:var(--red);">② 软件之外的终极保险：SIS硬联锁</div>
+        <div style="background:var(--red);color:#fff;border-radius:8px;padding:12px 14px;text-align:center;font-size:15px;font-weight:700;margin-bottom:10px; line-height:1.5;">误开门 → 物理断电 → 辐射消失<br><span style="font-size:11.5px;font-weight:400;opacity:.85;">响应时间 &lt; 10 ms</span></div>
+        <ul class="point-list">
+          <li><div class="dot" style="background:var(--red)"></div><strong>独立于常规软件架构：</strong>SIS安全仪表系统通过纯硬件逻辑切断高压供电</li>
+          <li><div class="dot" style="background:var(--red)"></div><strong>触发条件：</strong>屏蔽门误开 / 水流异常中断 / 辐射监测超限</li>
+          <li><div class="dot" style="background:var(--red)"></div><strong>双冗余设计：</strong>访问联锁双重冗余，任一通道失效不影响安全功能</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 31: 应用与成本 ==================== -->
+<div class="slide" data-section="3">
+  <div class="sh"><div><div class="sh-t">多场景应用与经济性分析</div><div class="sh-s">电子束 = 微观手术刀 · 零药剂 · 零污泥 · 只耗电</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">多场景应用（取自方案二）</div>
+    <div class="two-col" style="margin-bottom:12px; gap: 20px;">
+      <div class="card" style="border-left:5px solid var(--blue2); padding: 22px 26px;">
+        <div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:10px;">🏭 对付印染、制药废水</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.75;">电子束 = 微观手术刀。高能电子轰击大分子有机物，<strong>打断 C-N/C-O 化学键</strong>，将难降解大分子裂解为小分子，大幅增强可生化性，后续微生物降解效率提升3-5倍。</div>
+        <div class="check-box" style="margin-top:12px;">✓ 适用：印染废水、制药废水、农药废水</div>
+      </div>
+      <div class="card" style="border-left:5px solid var(--orange); padding: 22px 26px;">
+        <div style="font-size:16px;font-weight:700;color:var(--orange);margin-bottom:10px;">☢️ 对付放射性核电废液</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.75;">核电废液中核素与有机络合剂形成"络合物防护服"，使离子交换树脂无法直接捕获。电子束轰碎络合物结构，<strong>释放核素</strong>，再通过离子交换树脂浓缩回收。</div>
+        <div class="check-box" style="margin-top:12px;border-color:var(--orange);background:#fff8e1;color:#7a4a00;">✓ 适用：核电站放射性废液、低放废水</div>
+      </div>
+    </div>
+    <div class="section-label">运行成本对比（OPEX）</div>
+    <div class="two-col" style="gap: 20px;">
+      <div class="card" style="background:#fff5f5;border-color:#f5a0a0; padding: 22px 26px;">
+        <div style="font-size:16px;font-weight:700;color:var(--red);margin-bottom:10px;">传统化学法</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.75;">药剂费高（芬顿试剂、臭氧）+ 有毒污泥处理 + 冷却能耗</div>
+        <div style="font-size:32px;font-weight:900;color:var(--red);text-align:center;margin-top:12px;">3–8 元/t</div>
+      </div>
+      <div class="card" style="background:#e8f8ee;border-color:#9de0b8;cursor:pointer; padding: 22px 26px;" onclick="openModal('capacity')">
+        <div style="font-size:16px;font-weight:700;color:var(--green);margin-bottom:10px;">⚡ 电子束法 <span style="font-size:11.5px;color:var(--blue2);">点击查看计算 →</span></div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.75;">零药剂 + 零污泥 + 只耗电<br>电能成本：100kW×24h÷2330t×0.6元/kWh ≈ 0.617 元/t<br>维护折旧：≈ 0.9 元/t</div>
+        <div style="font-size:32px;font-weight:900;color:var(--green);text-align:center;margin-top:12px;">≈ 1.5 元/t</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px;background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:16px 24px;text-align:center; border-radius: 12px;">
+      <div style="font-size:15px;font-weight:700;">10–15年全生命周期内，省下的千万级药剂费 > 加速器建造成本 → 实现环保盈利</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 32: CHAPTER 4 ==================== -->
+<div class="slide chapter-slide" data-section="4">
+  <div class="chapter-num">04</div>
+  <div class="chapter-inner">
+    <div class="chapter-label">Chapter 04</div>
+    <div class="chapter-line"></div>
+    <div class="chapter-title">结论展望<br>研究反思与演进方向</div>
+    <div class="chapter-sub">回顾AI协同机制的边界与价值，展望大模型辅助复杂工程设计的未来路径</div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 33: 总结结论 ==================== -->
+<div class="slide" data-section="4">
+  <div class="sh"><div><div class="sh-t">研究总结与核心结论</div><div class="sh-s">AI辅助复杂工程设计：可行性、局限性与人的不可替代价值</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc">
+    <div class="section-label">不同AI的差异与原因（研究发现）</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:12px;">
+      <div style="background:var(--blue-light);border:1.5px solid var(--gray3);border-radius:10px;padding:14px 18px;">
+        <div style="font-size:15px;font-weight:700;color:var(--blue);margin-bottom:6px;">DeepSeek</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.75;">训练偏向理工科数据 → 计算引擎，擅长物理推导与安全校验，不擅长文档排版</div>
+      </div>
+      <div style="background:#fff2e5;border:1.5px solid #f7c99a;border-radius:10px;padding:14px 18px;">
+        <div style="font-size:15px;font-weight:700;color:var(--orange);margin-bottom:6px;">豆包</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.75;">训练偏向通用文档数据 → 排版器，擅长格式规范与长文本，物理校验极弱</div>
+      </div>
+      <div style="background:#e8f8ee;border:1.5px solid #9de0b8;border-radius:10px;padding:14px 18px;">
+        <div style="font-size:15px;font-weight:700;color:var(--green);margin-bottom:6px;">ChatGPT</div>
+        <div style="font-size:13.5px;color:var(--text2);line-height:1.75;">训练偏向通用知识 → 知识框架师，架构思维强，缺乏核工业专项数据，易机理误判</div>
+      </div>
+    </div>
+    <div class="section-label">核心结论</div>
+    <div class="concl-card" style="margin-bottom:12px; padding: 18px 24px;">
+      <div style="overflow:hidden;"><span class="concl-num">01</span><div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:6px;">AI辅助复杂工程设计，从方案结构上看具有可行性</div><div style="font-size:14px;color:var(--text2);line-height:1.75;">通过多模型协同与交叉验证机制，AI能够在信息检索、框架搭建和参数计算上发挥巨大潜力，成功产出具备较高理论自洽性的工程概念设计方案。</div></div>
+    </div>
+    <div class="concl-card" style="margin-bottom:12px;border-color:var(--orange); padding: 18px 24px;">
+      <div style="overflow:hidden;"><span class="concl-num" style="color:rgba(201,106,0,.1);">02</span><div style="font-size:16px;font-weight:700;color:var(--orange);margin-bottom:6px;">单一AI输出绝对不可直接使用</div><div style="font-size:14px;color:var(--text2);line-height:1.75;">由于训练数据固有限制，单一模型极易产生"工程幻觉"，无法真正理解物理定律和系统级耦合关系。必须采用<strong>多模型交叉验证 + 专业工程师逐条审核</strong>，形成完整验证闭环。</div></div>
+    </div>
+    <div class="card" style="background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:18px 24px; border-radius:12px;">
+      <div style="font-size:15px;font-weight:700;margin-bottom:6px;">🎯 人类工程师不可替代的价值</div>
+      <div style="font-size:14px;color:rgba(255,255,255,.8);line-height:1.75;">在高度自动化的AI时代，人类工程师的价值正是充当那道<strong style="color:#7ab8ff;">守护科学规律与工程安全的终极审查防线</strong>。AI可以加速设计，但无法取代人对物理规律的真正理解与对安全底线的责任担当。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 34: 展望 ==================== -->
+<div class="slide" data-section="4">
+  <div class="sh"><div><div class="sh-t">展望：三个演进方向</div><div class="sh-s">从定性研究走向定量评估，从人工协同走向自动化协作</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;">
+    <div style="max-width:900px;width:100%;display:flex;flex-direction:column;gap:18px;">
+      <div class="card" style="border-left:5px solid var(--blue2);display:flex;gap:20px;align-items:flex-start; padding: 24px;">
+        <div style="font-size:44px;flex-shrink:0;">📊</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--blue);margin-bottom:8px;">方向一：构建核工程领域专业评估基准（Benchmark）</div>
+          <div style="font-size:14.5px;color:var(--text2);line-height:1.75;">本次研究对AI幻觉的分析多基于定性复盘。未来应编制包含<strong>500道</strong>核物理与热工水力标准测试题的评估基准，以精确、定量地评估不同模型在该领域的<strong>领域错误率</strong>，为后续研究提供可重复的评估框架。</div>
+        </div>
+      </div>
+      <div class="card" style="border-left:5px solid var(--green);display:flex;gap:20px;align-items:flex-start; padding: 24px;">
+        <div style="font-size:44px;flex-shrink:0;">🤖</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--green);margin-bottom:8px;">方向二：探索全自动化多智能体（Multi-Agent）协作框架</div>
+          <div style="font-size:14.5px;color:var(--text2);line-height:1.75;">本次研究的"多模型协同"仍依赖人工提示词引导。未来可通过<strong>Python代码驱动底层API调用</strong>，构建一个全自动的"虚拟工程设计院"，使各AI节点在代码框架内实现<strong>自主辩论与设计迭代</strong>，真正替代人工干预环节。</div>
+        </div>
+      </div>
+      <div class="card" style="border-left:5px solid var(--orange);display:flex;gap:20px;align-items:flex-start; padding: 24px;">
+        <div style="font-size:44px;flex-shrink:0;">💬</div>
+        <div>
+          <div style="font-size:16px;font-weight:700;color:var(--orange);margin-bottom:8px;">方向三：探索"鼓励式教育"对AI输出质量的影响</div>
+          <div style="font-size:14.5px;color:var(--text2);line-height:1.75;">本次实验中，我们偶然发现对AI采用<strong>积极肯定式提示词</strong>（"你在这方面非常擅长，请..."）时，部分模型的输出准确率似乎有所提升。这一现象是否具有统计意义？<strong>正向激励提示词</strong>是否能系统性地提升AI在高难度领域的输出质量？值得深入探究。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 35: CHAPTER 5 ==================== -->
+<div class="slide chapter-slide" data-section="5">
+  <div class="chapter-num">05</div>
+  <div class="chapter-inner">
+    <div class="chapter-label">Chapter 05</div>
+    <div class="chapter-line"></div>
+    <div class="chapter-title">参考文献<br>与致谢</div>
+    <div class="chapter-sub">感谢各位评委老师与同学的聆听，欢迎批评指正</div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 36: 参考文献 ==================== -->
+<div class="slide" data-section="5">
+  <div class="sh"><div><div class="sh-t">参考文献</div><div class="sh-s">References</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="padding:14px 32px;">
+    <div class="section-label" style="margin-bottom: 6px;">期刊论文</div>
+    <div style="margin-bottom:14px;">
+      <div class="ref-item"><span class="ref-num">[1]</span>沈云鹏, 王建龙. 电子束辐照处理废水研究及进展[J]. 环境科学学报, 2023, 43(12): 35-49.</div>
+      <div class="ref-item"><span class="ref-num">[2]</span>陆育辉, 董志强, 周兆宇, 等. 污染辐照装置废水处理的工程实践[J]. 辐射防护通讯, 2009, 29(1): 30-34.</div>
+      <div class="ref-item"><span class="ref-num">[3]</span>崔硕垚, 许巧哲, 冀东. 电子束辐照处理难降解有机废水移动式小试装置的研发[J]. 给水排水, 2024, 50(S1): 702-708.</div>
+      <div class="ref-item"><span class="ref-num">[4]</span>丁瑞, 茅泽育, 王建龙. 电子束辐照水处理反应器研究进展[J]. 化工进展, 2017, 36(2): 410-417.</div>
+      <div class="ref-item"><span class="ref-num">[5]</span>Ciovati G, Anderson J, et al. Development of a prototype superconducting radio-frequency cavity for conduction-cooled accelerators[J]. Physical Review Accelerators and Beams, 2023, 26(4): 044701.</div>
+      <div class="ref-item"><span class="ref-num">[6]</span>Dhuley R C, Gonin I, Kazakov S, et al. Design of a 10 MeV, 1000 kW average power electron-beam accelerator for wastewater treatment applications[J]. Physical Review Accelerators and Beams, 2022, 25(4): 041601.</div>
+      <div class="ref-item"><span class="ref-num">[7]</span>Gryczka U, Zimek Z, Walo M, et al. Advanced Electron Beam (EB) Wastewater Treatment System with Low Background X-ray Intensity Generation[J]. Applied Sciences, 2021, 11(23): 11194.</div>
+    </div>
+    <div class="section-label" style="margin-bottom: 6px;">学位论文 & 技术标准</div>
+    <div>
+      <div class="ref-item"><span class="ref-num">[8]</span>丁瑞. 电子束辐照水处理反应器水动力特性及性能优化研究[D]. 北京: 清华大学, 2016.</div>
+      <div class="ref-item"><span class="ref-num">[9]</span>国家市场监督管理总局, 国家标准化管理委员会. 难降解有机废水深度处理技术规范: GB/T 39308-2020[S]. 北京: 中国标准出版社, 2020.</div>
+      <div class="ref-item"><span class="ref-num">[10]</span>International Atomic Energy Agency. Absorbed Dose Determination in External Beam Radiotherapy: IAEA TRS-398[S]. Vienna: IAEA, 2000.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 37: 致谢 ==================== -->
+<div class="slide" data-section="5">
+  <div class="sh"><div><div class="sh-t">谢谢观看</div><div class="sh-s">Thanks for your attention · 科技赋能环保，探索永无止境</div></div><div class="sh-badge">中国科学技术大学</div></div>
+  <div class="sc" style="justify-content:center;align-items:center;">
+    <div style="max-width:760px;width:100%;text-align:center;">
+      <div style="font-size:56px;margin-bottom:20px;">🎓</div>
+      <div style="font-size:26px;font-weight:900;color:var(--blue);margin-bottom:10px;">第 3 组 · 核科学与技术</div>
+      <div style="font-size:15px;color:var(--gray4);margin-bottom:32px;">University of Science and Technology of China</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:36px;">
+        <div class="team-card" style="padding: 24px 18px;">
+          <div class="team-avatar">付</div>
+          <div class="team-name">付歆钰</div>
+          <div class="team-id">PB25512005</div>
+          <div style="font-size:12px;color:var(--blue3);margin-top:6px; font-weight:700;">核科学与技术</div>
+        </div>
+        <div class="team-card" style="padding: 24px 18px;">
+          <div class="team-avatar">古</div>
+          <div class="team-name">古贤毅</div>
+          <div class="team-id">PB25511988</div>
+          <div style="font-size:12px;color:var(--blue3);margin-top:6px; font-weight:700;">核科学与技术</div>
+        </div>
+        <div class="team-card" style="padding: 24px 18px;">
+          <div class="team-avatar">郭</div>
+          <div class="team-name">郭彦君</div>
+          <div class="team-id">PB25511996</div>
+          <div style="font-size:12px;color:var(--blue3);margin-top:6px; font-weight:700;">核科学与技术</div>
+        </div>
+      </div>
+      <div class="card" style="background:linear-gradient(135deg,#061a4a,#0a3d91);color:#fff;padding:20px 24px; border-radius:12px;">
+        <div style="font-size:17px;font-weight:700;margin-bottom:6px;">欢迎批评指正</div>
+        <div style="font-size:14px;color:rgba(255,255,255,.7);">人类工程师不可替代的价值，正是充当那道守护科学规律与工程安全的终极审查防线</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end stage -->
+
+<!-- ==================== NAVBAR ==================== -->
+<div id="navbar">
+  <div id="nb-prev" onclick="prevSlide()">◀</div>
+  <div class="nb-btn" onclick="goToSection(0)" id="ns0">封面目录</div>
+  <div class="nb-sep"></div>
+  <div class="nb-btn" onclick="goToSection(1)" id="ns1">01 引言</div>
+  <div class="nb-sep"></div>
+  <div class="nb-btn" onclick="goToSection(2)" id="ns2">02 机制构建</div>
+  <div class="nb-sep"></div>
+  <div class="nb-btn" onclick="goToSection(3)" id="ns3">03 案例实证</div>
+  <div class="nb-sep"></div>
+  <div class="nb-btn" onclick="goToSection(4)" id="ns4">04 结论展望</div>
+  <div class="nb-sep"></div>
+  <div class="nb-btn" onclick="goToSection(5)" id="ns5">05 参考文献</div>
+  <div id="nb-counter">1 / 37</div>
+  <div id="nb-next" onclick="nextSlide()">▶</div>
+</div>
+</div><!-- end app -->
+
+<!-- ==================== MODAL ==================== -->
+<div id="modal-overlay" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modal-title" class="modal-title"></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- ==================== FULLSCREEN IMAGE ZOOM OVERLAY ==================== -->
+<div id="image-overlay" onclick="closeImageZoom()">
+  <img id="image-overlay-img" src="" alt="放大图片" onclick="event.stopPropagation()">
+</div>
+
+<script>
+// ==================== DATA ====================
+var H9 = [
+  {n:"①",t:"LLM本质局限",sub:"三模型通病",tags:["all"],
+   pts:["AI不理解物理规律：不理解电子射程、剂量沉积、屏蔽机理、热负荷约束",
+        "AI不理解工程实现：不知道钛窗会破裂、真空破坏会起火、屏蔽不足会泄漏",
+        "AI不理解安全底线：联锁缺失会直接引发辐射安全事故",
+        "唯一行为：根据上文统计概率，预测下一个最可能出现的词"],
+   cq:"语言上高度合理 ≠ 物理上正确、工业上可行"},
+  {n:"②",t:"知识来自文本抽取，非实践验证",sub:"ChatGPT典型问题",tags:["gpt"],
+   pts:["AI知识全部来自论文/网页/书籍文本抽取，无实验、无仿真、无现场工程经验",
+        "AI无法判断参数真假、公式适用边界、数据是否自洽",
+        "把同步辐射光源标准套用到工业废水加速器",
+        "把静态批次辐照公式错误用于连续流工况，编造不存在的文献与标准"],
+   cq:"输出内容看起来有理有据，实际来源可能根本不存在"},
+  {n:"③",t:"物理机理误判",sub:"ChatGPT最主要幻觉",tags:["gpt"],
+   pts:["将10 MeV电子在水中最大射程4.0～5.0 cm直接等同于水膜设计厚度",
+        "忽略剂量均匀性要求，工程合理厚度应为2.5～3.5 cm",
+        "未考虑85%安全边界系数，导致设计参数偏离工程实际"],
+   cq:"深层剂量不足、分布不均、降解效率下降"},
+  {n:"④",t:"系统耦合关系缺失",sub:"ChatGPT高频错误",tags:["gpt"],
+   pts:["忽略扫描束与水流速度耦合关系 VT/d ≤ 0.9，导致条纹状剂量沉积",
+        "误判功率-流量-剂量线性关系，违背 Dose ∝ P/Q 能量守恒",
+        "屏蔽设计只考虑电子，完全忽略10 MeV级轫致X射线"],
+   cq:"造成严重辐射安全隐患，屏蔽设计根本不达标"},
+  {n:"⑤",t:"工业常识缺失",sub:"ChatGPT工程硬伤",tags:["gpt"],
+   pts:["束窗材料泛化：建议用普通不锈钢，无视钛合金薄窗的低Z、高热导要求",
+        "冷却系统极度简化：1 MW级热流密度仅用「循环水冷却」，无视微通道热应力",
+        "反应器设计降级：把束-流耦合装置当成普通水箱，忽略水膜稳定性"],
+   cq:"工程落地后将面临材料失效、热崩溃等连锁问题"},
+  {n:"⑥",t:"无闭环纠错机制",sub:"三模型通病",tags:["all"],
+   pts:["人类工程师：计算 → 核对 → 模拟 → 校验 → 审核 → 修正",
+        "AI流程：生成 → 结束（错误一旦生成立刻固化为设计文本）",
+        "不会检查公式适用性、单位一致性、物理矛盾、安全达标性"],
+   cq:"错误被完整保留并固化，无法自我发现和纠正"},
+  {n:"⑦",t:"学术规范幻觉",sub:"三模型通病",tags:["all"],
+   pts:["编造作者、年份、期刊、标题，生成GB/T 7714格式假文献",
+        "标准引用模糊化，只提「符合GB相关标准」，不写编号、年份、条款",
+        "滥用权威名称（IAEA、ISO），把工程推导值伪装成标准规定值",
+        "跨来源参数拼接，导致数据链断裂、不可追溯、可信度崩塌"],
+   cq:"违背学术诚信与工程伦理，引用链根本无法核查"},
+  {n:"⑧",t:"场景边界混淆",sub:"ChatGPT典型错误",tags:["gpt"],
+   pts:["把科研加速器的超高稳定性要求套用到工业装置，造成过度设计",
+        "工业系统强调连续运行、成本、可维护性，与科研装置逻辑完全不同",
+        "反应器宽度与束扫描宽度不匹配，出现边缘未照射区域"],
+   cq:"设计成本 and 工程可行性严重偏离实际需求"},
+  {n:"⑨",t:"计算能力先天不足",sub:"三模型通病",tags:["all"],
+   pts:["不会做MCNP蒙特卡洛剂量模拟",
+        "不会做热平衡、流体耦合、屏蔽厚度等工程计算",
+        "所有「计算结果」本质是文本生成，而非物理推导"],
+   cq:"LLM不是仿真工具，其数值输出必须逐一人工校验"}
+];
+
+var MODAL_DATA = {
+  "10mev":{title:"为何选择 10 MeV？",body:'<div class="flow"><div class="flow-box">IAEA TRS-398 剂量学标准</div><div class="flow-arrow">+</div><div class="flow-box">ISO 11137-1:2006 安全评估</div></div><div class="formula-box">穿透力：10 MeV 对应 CSDA 射程 ≈ 5.3 cm（NIST ESTAR）</div><p style="font-size:14px;color:#333;line-height:1.7;margin-top:10px;"><strong>上限约束：</strong>10 MeV 处于水体光核反应阈值（≈10.5 MeV）之下，不引发二次放射性污染。<br><br><strong>下限约束：</strong>需保证对 45 mm 厚水膜的充分穿透（CSDA 射程的 85%），能量不足会导致底层剂量不足。<br><br><strong>结论：</strong>10 MeV 是兼顾<span style="color:#0a3d91;font-weight:700;">处理效率</span>与<span style="color:#0a7a3a;font-weight:700;">辐射安全</span>的理论最优解。</p><div class="result-box"><div class="result-num">E = 10 MeV</div><div class="result-label">最终锁定值 · 来源：IAEA + ISO + NIST 三重验证</div></div>'},
+  "100kw":{title:"束流功率 100 kW 如何推导？",body:'<div class="flow"><div class="flow-box">目标吸收剂量 ~3.52 kGy</div><div class="flow-arrow">→</div><div class="flow-box">质量流量 ṁ = 27.0 kg/s</div><div class="flow-arrow">→</div><div class="flow-box">η = 0.95</div><div class="flow-arrow">→</div><div class="flow-result">P = 100 kW</div></div><div class="formula-box">P<sub>dep</sub> = Dose × ṁ = 3520 J/kg × 27.0 kg/s = 95.04 kW</div><div class="formula-box">P = P<sub>dep</sub> / η = 95.04 / 0.95 ≈ 99.5 kW → 100 kW</div><div style="font-size:13px;color:#666;margin:8px 0;">η = 0.95：基于 BARC 10 MeV 加速器实测，50 μm 钛窗穿透损失约 1%，加空气层共损失约 5%</div><div class="check-box">✓ 取整为工程标准值 P = 100 kW，各参数系统自洽</div>'},
+  "150hz":{title:"扫描频率 150 Hz 如何确定？",body:'<div style="font-size:14px;color:#333;margin-bottom:10px;">核心约束来自<strong>丁瑞准则</strong>（丁瑞，清华大学博士论文，2016）：</div><div class="formula-box">k = V·T / d ≤ 0.9</div><div style="font-size:13px;color:#666;margin:6px 0;">V = 水流速度，T = 1/f（扫描周期），d = 束斑直径 = 0.16 m</div><div class="formula-box">取 k = 0.02（远小于 0.9，充足裕量）</div><div class="formula-box">f = V / (k·d) = 0.5 / (0.02 × 0.16) = 156.25 Hz</div><div style="font-size:13px;color:#666;margin:6px 0;">工程取最近标准值 150 Hz，验算：k = 0.5×(1/150)/0.16 = 0.0208 ≪ 0.9 ✓</div><div class="result-box"><div class="result-num">f = 150 Hz</div><div class="result-label">防止条纹状剂量沉积 · 来源：中科院上海应物所 + 湖州宏辐工业标准</div></div>'},
+  "50um":{title:"钛窗厚度 50 μm 的力学与热学验算",body:'<div class="section-label" style="margin-bottom:8px;">力学验算</div><div class="formula-box">σ<sub>max</sub> ≈ k·p·(a/t)²</div><div style="font-size:13px;color:#333;line-height:1.7;">p = 0.1 MPa，a = 0.5 m，t = 5×10⁻⁵ m，k = 0.31<br>σ<sub>max</sub> = 0.31 × 0.1 × (0.5/5×10⁻⁵)² = 3.1 MPa</div><div class="check-box">✓ TA2 屈服强度 275 MPa，安全系数 n = 88.7 ≫ 3</div><div class="section-label" style="margin:10px 0 8px;">热学验算</div><div class="formula-box">P<sub>Ti</sub> = 100 kW × 0.05 = 5 kW</div><div style="font-size:13px;color:#333;line-height:1.7;">常规风冷 h<sub>c</sub>=100 W/(m²·K)：T<sub>s</sub> ≈ 457°C ⚠ 超出钛安全温度</div><div class="warn-box">⚠ 必须采用高速风刀 h<sub>c</sub>=500 W/(m²·K)</div><div class="formula-box">T<sub>s</sub> = 40 + 5000/(500×0.12) = 123°C</div><div class="check-box">✓ 123°C 满足安全要求</div>'},
+  "45mm":{title:"水膜厚度 45 mm 如何推导？",body:'<div class="flow"><div class="flow-box">NIST ESTAR 数据库</div><div class="flow-arrow">→</div><div class="flow-box">CSDA 射程 ≈ 5.3 cm</div><div class="flow-arrow">→</div><div class="flow-box">× 85% 安全系数</div><div class="flow-arrow">→</div><div class="flow-result">h = 45 mm</div></div><div style="font-size:14px;color:#333;line-height:1.7;margin-top:10px;"><strong>为何取 85%？</strong><br>• 保证能量被水体充分吸收，避免底层剂量不足<br>• 留有 15% 安全余量，防止高能电子直接击穿底板造成设备损毁<br>• ChatGPT 错误地将射程 5.3 cm 直接用作设计厚度，这是典型的「理论极限 ≠ 工程可用范围」误判</div><div class="formula-box">h = 0.85 × 5.3 cm = 4.5 cm = 45 mm</div><div class="result-box"><div class="result-num">h = 45 mm</div><div class="result-label">水膜设计厚度最终锁定值</div></div>'},
+  "capacity":{title:"日处理量与温升计算",body:'<div class="section-label" style="margin-bottom:8px;">质量流量</div><div class="formula-box">ṁ = ρ·W·h·V = 1000 × 1.2 × 0.045 × 0.5 = 27.0 kg/s</div><div class="section-label" style="margin:10px 0 8px;">日处理量</div><div class="formula-box">Q = 27.0 × 86400 ÷ 1000 = 2332.8 t/d ≈ 2330 t/d</div><div class="section-label" style="margin:10px 0 8px;">温升验算</div><div class="formula-box">ΔT = P<sub>dep</sub> / (ṁ·c<sub>p</sub>) = 94500 / (27.0×4180) ≈ 0.837 K</div><div class="check-box">✓ ΔT = 0.837 K &lt; 1 K，水质无热失效风险</div>'},
+  "flowrate":{title:"水流速度选取依据",body:'<div style="font-size:14px;color:#333;line-height:1.7;"><strong>依据：</strong>丁瑞论文（清华大学博士论文，2016）射流反应器设计推荐流速范围 0.3–0.8 m/s<br><br><strong>选取逻辑：</strong><br>• 流速过低：水膜不稳定，出现湍流影响剂量均匀性<br>• 流速过高：停留时间过短，水膜来不及充分接受辐照<br>• 取中值 0.5 m/s：兼顾水膜稳定性与有效辐照时间</div><div class="result-box"><div class="result-num">V = 0.50 m/s</div><div class="result-label">中心线流速额定值</div></div>'},
+  "pipe":{title:"进出水管径推导",body:'<div class="section-label" style="margin-bottom:8px;">进水管径</div><div class="formula-box">D = √(4·b·h·V / π·v<sub>pipe</sub>)</div><div style="font-size:13px;color:#333;margin-bottom:8px;">b=1.2m, h=0.045m, V=0.5m/s, v<sub>pipe</sub>=1.5m/s（工程许用流速）</div><div class="formula-box">D = √(4×1.2×0.045×0.5 / π×1.5) ≈ 0.15 m → DN200</div><div class="section-label" style="margin:10px 0 8px;">出水管径</div><div style="font-size:13px;color:#333;line-height:1.6;">原则：D<sub>out</sub> ≥ D<sub>in</sub><br>考虑因素：防止液位壅塞、防止回流、保证连续排放</div><div class="result-box"><div class="result-num">进水 DN200 · 出水 DN250</div><div class="result-label">在进水基础上放大一档，确保自由排放不积液</div></div>'},
+};
+
+// ==================== SLIDES NAVIGATION ====================
+var slides = null;
+var cur = 0;
+
+// 当前 37 页版本中各 Sections 的起始页索引映射（基于 0 开始的数组索引）
+var SECTIONS = {
+  0: 0,   // 封面目录
+  1: 2,   // 01 引言
+  2: 5,   // 02 机制构建
+  3: 20,  // 03 案例实证
+  4: 31,  // 04 结论展望
+  5: 34   // 05 参考文献与致谢
+};
+
+function init(){
+  slides = document.querySelectorAll('.slide');
+  goSlide(0);
+  buildH9();
+}
+
+function goSlide(n){
+  if(n < 0) n = 0;
+  if(n >= slides.length) n = slides.length - 1;
+  slides[cur].classList.remove('active');
+  cur = n;
+  slides[cur].classList.add('active');
+  document.getElementById('nb-counter').textContent = (cur + 1) + ' / ' + slides.length;
+  updateNav();
+}
+
+function nextSlide(){ goSlide(cur + 1); }
+function prevSlide(){ goSlide(cur - 1); }
+
+function goToSection(s){
+  goSlide(SECTIONS[s]);
+}
+
+function updateNav(){
+  var sec = parseInt(slides[cur].getAttribute('data-section'));
+  ['ns0','ns1','ns2','ns3','ns4','ns5'].forEach(function(id, i){
+    document.getElementById(id).classList.toggle('active-section', i === sec);
+  });
+}
+
+document.addEventListener('keydown', function(e){
+  // 如果模态弹窗正在显示，禁用按键翻页
+  if(document.getElementById('modal-overlay').classList.contains('show')) return;
+  
+  // 如果图片全屏预览正在显示，禁用按键翻页并允许通过 ESC 键退出
+  var imgOverlay = document.getElementById('image-overlay');
+  if(imgOverlay && imgOverlay.classList.contains('show')) {
+    if(e.key === 'Escape') closeImageZoom();
+    return;
+  }
+  
+  if(e.key === 'ArrowRight' || e.key === 'ArrowDown') nextSlide();
+  if(e.key === 'ArrowLeft' || e.key === 'ArrowUp') prevSlide();
+  if(e.key === 'Escape') closeModal();
+});
+
+// ==================== MODAL ====================
+function openModal(key){
+  var d = MODAL_DATA[key];
+  if(!d) return;
+  document.getElementById('modal-title').textContent = d.title;
+  document.getElementById('modal-body').innerHTML = d.body;
+  document.getElementById('modal-overlay').classList.add('show');
+}
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('show');
+}
+
+// ==================== FULLSCREEN IMAGE ZOOM ====================
+// 使用事件委托，自动为幻灯片中的任何图片元素添加“点击全屏放大/缩小”交互
+document.getElementById('stage').addEventListener('click', function(e) {
+  if (e.target.tagName === 'IMG' && e.target.closest('.slide')) {
+    openImageZoom(e.target.src);
+  }
+});
+
+function openImageZoom(src) {
+  var overlay = document.getElementById('image-overlay');
+  var img = document.getElementById('image-overlay-img');
+  img.src = src;
+  overlay.style.display = 'flex';
+  overlay.offsetHeight; // 强制触发浏览器重绘以实现过渡动画
+  overlay.classList.add('show');
+}
+
+function closeImageZoom() {
+  var overlay = document.getElementById('image-overlay');
+  overlay.classList.remove('show');
+  // 动画结束后隐藏视图容器
+  setTimeout(function() {
+    if (!overlay.classList.contains('show')) {
+      overlay.style.display = 'none';
+    }
+  }, 250);
+}
+
+// ==================== 9 HALLUCINATIONS ====================
+var h9cur = 0;
+function buildH9(){
+  var list = document.getElementById('h9-list');
+  if(!list) return;
+  list.innerHTML = '';
+  H9.forEach(function(d, i){
+    var div = document.createElement('div');
+    div.className = 'g9-card' + (i === 0 ? ' g9-sel' : '');
+    div.id = 'g9c' + i;
+    div.innerHTML = '<div class="g9-num">' + d.n + '</div><div><div class="g9-name">' + d.t + '</div><div class="g9-tag">' + d.sub + '</div></div>';
+    div.onclick = (function(x){ return function(){ showH9(x); }; })(i);
+    list.appendChild(div);
+  });
+  showH9(0);
+}
+
+var tagLbl = {all:'三模型通病', gpt:'ChatGPT典型', db:'豆包特有', ds:'DeepSeek特有'};
+var tagCls = {all:'tag-all', gpt:'tag-gpt', db:'tag-db', ds:'tag-ds'};
+
+function showH9(i){
+  h9cur = i;
+  document.querySelectorAll('.g9-card').forEach(function(c, x){ c.classList.toggle('g9-sel', x === i); });
+  var d = H9[i];
+  var tags = d.tags.map(function(t){ return '<span class="tag ' + tagCls[t] + '">' + tagLbl[t] + '</span>'; }).join(' ');
+  var pts = d.pts.map(function(p){ return '<li><span style="color:#d49000;font-weight:900;flex-shrink:0;margin-top:1px;">⚠</span><span>' + p + '</span></li>'; }).join('');
+  document.getElementById('h9-detail').innerHTML =
+    '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;padding-bottom:10px;border-bottom:1.5px solid var(--gray2);">' +
+    '<div style="font-size:34px;font-weight:900;color:var(--blue);line-height:1;">' + d.n + '</div>' +
+    '<div><div style="font-size:15px;font-weight:700;color:var(--blue);">' + d.t + '</div><div style="font-size:11px;color:#999;margin-top:2px;">' + d.sub + '</div></div>' +
+    '<div style="margin-left:auto;">' + tags + '</div></div>' +
+    '<ul class="point-list" style="margin-bottom:12px;">' + pts + '</ul>' +
+    '<div style="background:#fff5e0;border-left:3px solid #d49000;border-radius:0 6px 6px 0;padding:8px 12px;font-size:12px;color:#6a3e00;"><strong>→ 工程后果：</strong>' + d.cq + '</div>';
+}
+
+// ==================== TABS ====================
+function switchAITab(i){
+  [0, 1, 2, 3].forEach(function(x){
+    var p = document.getElementById('ai-tab-' + x);
+    if(p) p.classList.toggle('active', x === i);
+  });
+  var btns = document.querySelectorAll('#slide-ai-tabs .tab-btn');
+  btns.forEach(function(b, x){ b.classList.toggle('active', x === i); });
+}
+
+function switchSchemeTab(i){
+  [0, 1, 2].forEach(function(x){
+    var p = document.getElementById('scheme-tab-' + x);
+    if(p) p.classList.toggle('active', x === i);
+  });
+  var schemeSlide = document.getElementById('slide-scheme-tabs');
+  if(schemeSlide){
+    var bb = schemeSlide.querySelectorAll('.tab-btn');
+    bb.forEach(function(b, x){ b.classList.toggle('active', x === i); });
+  }
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
